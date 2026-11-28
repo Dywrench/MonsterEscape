@@ -331,6 +331,7 @@ GameObject:
   m_Component:
   - component: {fileID: 480112}
   - component: {fileID: 9584802}
+  - component: {fileID: 4020418706075653990}
   m_Layer: 3
   m_Name: Purple
   m_TagString: Enemy
@@ -377,6 +378,22 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &4020418706075653990
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 109776}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0c19233122c68664dac7845f5d50c349, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectResistance
+  minResistance: 1
+  maxResistance: 6
+  deathTrigger: Die
+  deathDuration: 2
 --- !u!1 &110244
 GameObject:
   m_ObjectHideFlags: 0

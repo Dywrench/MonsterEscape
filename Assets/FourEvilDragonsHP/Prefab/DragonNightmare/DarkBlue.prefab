@@ -1184,6 +1184,7 @@ GameObject:
   m_Component:
   - component: {fileID: 409566}
   - component: {fileID: 9533082}
+  - component: {fileID: 2052336277238448310}
   m_Layer: 3
   m_Name: DarkBlue
   m_TagString: Enemy
@@ -1230,6 +1231,22 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &2052336277238448310
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 132742}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0c19233122c68664dac7845f5d50c349, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectResistance
+  minResistance: 1
+  maxResistance: 6
+  deathTrigger: Die
+  deathDuration: 2
 --- !u!1 &133434
 GameObject:
   m_ObjectHideFlags: 0

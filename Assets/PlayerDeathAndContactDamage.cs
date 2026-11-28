@@ -7,36 +7,71 @@ using UnityEngine.SceneManagement;
 [RequireComponent(typeof(CharacterController))]
 public class PlayerDeathAndContactDamage : MonoBehaviour
 {
+    [Header("Health")]
     [SerializeField] private Health health;
     [SerializeField] private TextMeshProUGUI healthText;
+
+    [Header("Contact Damage")]
     [SerializeField, Min(0f)] private float damagePerHit = 10f;
     [SerializeField, Min(0.1f)] private float damageInterval = 1f;
+
+    [Header("Death and Revive")]
+    [SerializeField] private Animator playerAnimator;
+    [SerializeField] private string deathTrigger = "Die";
+    [SerializeField] private string reviveTrigger = "Revive";
     [SerializeField, Min(0f)] private float restartDelay = 2f;
+
     private AudioSource audioCollected;
     private CharacterController characterController;
     private StarterAssets.ThirdPersonController thirdPersonController;
+
     private readonly Collider[] nearbyColliders = new Collider[16];
+
     private float nextDamageTime;
     private bool isEliminated;
+
+    // Conserva la señal mientras se recarga la escena.
+    private static bool playReviveAfterReload;
 
     private void Awake()
     {
         audioCollected = GetComponent<AudioSource>();
         characterController = GetComponent<CharacterController>();
-        thirdPersonController = GetComponent<StarterAssets.ThirdPersonController>();
-        if (health == null) health = GetComponent<Health>();
+        thirdPersonController =
+            GetComponent<StarterAssets.ThirdPersonController>();
+
+        if (health == null)
+            health = GetComponent<Health>();
+
+        if (playerAnimator == null)
+            playerAnimator = GetComponentInChildren<Animator>(true);
+
         UpdateHealthText();
+    }
+
+    private void Start()
+    {
+        // Solo reproducir Revive después de morir y reiniciar.
+        if (playReviveAfterReload)
+        {
+            playReviveAfterReload = false;
+            StartCoroutine(PlayReviveAnimation());
+        }
     }
 
     private void OnEnable()
     {
-        if (health == null) health = GetComponent<Health>();
-        if (health != null) health.OnHealthEmpty += HandleHealthEmpty;
+        if (health == null)
+            health = GetComponent<Health>();
+
+        if (health != null)
+            health.OnHealthEmpty += HandleHealthEmpty;
     }
 
     private void OnDisable()
     {
-        if (health != null) health.OnHealthEmpty -= HandleHealthEmpty;
+        if (health != null)
+            health.OnHealthEmpty -= HandleHealthEmpty;
     }
 
     private void Update()
@@ -48,7 +83,8 @@ public class PlayerDeathAndContactDamage : MonoBehaviour
     private void UpdateHealthText()
     {
         if (health != null && healthText != null)
-            healthText.text = $"Vida: {Mathf.CeilToInt(health.CurrentHealth)}";
+            healthText.text =
+                $"Vida: {Mathf.CeilToInt(health.CurrentHealth)}";
     }
 
     private void OnControllerColliderHit(ControllerColliderHit hit)
@@ -59,15 +95,22 @@ public class PlayerDeathAndContactDamage : MonoBehaviour
 
     private void DamageOverlappingEnemy()
     {
-        if (isEliminated || health == null || characterController == null ||
+        if (isEliminated || health == null ||
+            characterController == null ||
             Time.time < nextDamageTime)
             return;
 
         Bounds bounds = characterController.bounds;
-        float radius = Mathf.Min(bounds.extents.x, bounds.extents.z) +
+
+        float radius =
+            Mathf.Min(bounds.extents.x, bounds.extents.z) +
             characterController.skinWidth;
-        float halfSegment = Mathf.Max(0f, bounds.extents.y - radius);
+
+        float halfSegment =
+            Mathf.Max(0f, bounds.extents.y - radius);
+
         Vector3 segmentOffset = Vector3.up * halfSegment;
+
         int colliderCount = Physics.OverlapCapsuleNonAlloc(
             bounds.center - segmentOffset,
             bounds.center + segmentOffset,
@@ -89,17 +132,24 @@ public class PlayerDeathAndContactDamage : MonoBehaviour
 
     private void TryApplyContactDamage(Transform candidate)
     {
-        if (isEliminated || health == null || Time.time < nextDamageTime) return;
-        if (!HasEnemyTag(candidate)) return;
+        if (isEliminated || health == null ||
+            Time.time < nextDamageTime)
+            return;
+
+        if (!HasEnemyTag(candidate))
+            return;
 
         health.ApplyDamage(damagePerHit);
         nextDamageTime = Time.time + damageInterval;
-        if (audioCollected != null) audioCollected.Play();
+
+        if (audioCollected != null)
+            audioCollected.Play();
     }
 
     private void TrackMovingPlatform(ControllerColliderHit hit)
     {
-        if (thirdPersonController == null || hit.normal.y < 0.5f) return;
+        if (thirdPersonController == null || hit.normal.y < 0.5f)
+            return;
 
         PlatformMovementX platform =
             hit.collider.GetComponentInParent<PlatformMovementX>();
@@ -113,47 +163,101 @@ public class PlayerDeathAndContactDamage : MonoBehaviour
     {
         while (candidate != null)
         {
-            if (candidate.CompareTag("Enemy")) return true;
+            if (candidate.CompareTag("Enemy"))
+                return true;
+
             candidate = candidate.parent;
         }
+
         return false;
     }
 
     private void HandleHealthEmpty()
     {
-        if (isEliminated) return;
+        if (isEliminated)
+            return;
+
         isEliminated = true;
 
-        // Keep CharacterController enabled to avoid Move calls on an inactive controller.
-        foreach (MonoBehaviour behaviour in GetComponents<MonoBehaviour>())
+        // Guardar que debe reproducirse Revive al recargar.
+        playReviveAfterReload = true;
+
+        // Activar animación de muerte.
+        if (playerAnimator != null)
         {
-            if (behaviour != this && behaviour.GetType().Name == "ThirdPersonController")
-            {
-                behaviour.enabled = false;
-                break;
-            }
+            playerAnimator.enabled = true;
+            playerAnimator.ResetTrigger(deathTrigger);
+            playerAnimator.SetTrigger(deathTrigger);
         }
+        else
+        {
+            Debug.LogError("No se encontró el Animator del jugador.");
+        }
+
+        // Desactivar movimiento.
+        if (thirdPersonController != null)
+            thirdPersonController.enabled = false;
+
+        PlayerController playerController =
+            GetComponent<PlayerController>();
+
+        if (playerController != null)
+            playerController.enabled = false;
 
         StartCoroutine(RestartScene());
     }
 
     private IEnumerator RestartScene()
     {
+        // Esperar a que termine la animación de muerte.
         yield return new WaitForSecondsRealtime(restartDelay);
-        int sceneIndex = SceneManager.GetActiveScene().buildIndex;
-        if (sceneIndex >= 0) SceneManager.LoadScene(sceneIndex);
-        else SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+
+        int sceneIndex =
+            SceneManager.GetActiveScene().buildIndex;
+
+        if (sceneIndex >= 0)
+            SceneManager.LoadScene(sceneIndex);
+        else
+            SceneManager.LoadScene(
+                SceneManager.GetActiveScene().name
+            );
+    }
+
+    private IEnumerator PlayReviveAnimation()
+    {
+        // Esperar un frame para que el Animator se inicialice.
+        yield return null;
+
+        if (playerAnimator != null)
+        {
+            playerAnimator.enabled = true;
+            playerAnimator.ResetTrigger(reviveTrigger);
+            playerAnimator.SetTrigger(reviveTrigger);
+
+            Debug.Log("Animación Revive activada.");
+        }
+        else
+        {
+            Debug.LogError("No se encontró el Animator para Revive.");
+        }
     }
 
     private void OnGUI()
     {
-        if (!isEliminated) return;
+        if (!isEliminated)
+            return;
 
         GUIStyle style = new GUIStyle(GUI.skin.label);
+
         style.alignment = TextAnchor.MiddleCenter;
         style.fontSize = Mathf.Clamp(Screen.height / 18, 30, 64);
         style.fontStyle = FontStyle.Bold;
         style.normal.textColor = Color.white;
-        GUI.Label(new Rect(0f, 0f, Screen.width, Screen.height), "Fuiste eliminado", style);
+
+        GUI.Label(
+            new Rect(0f, 0f, Screen.width, Screen.height),
+            "Fuiste eliminado",
+            style
+        );
     }
 }

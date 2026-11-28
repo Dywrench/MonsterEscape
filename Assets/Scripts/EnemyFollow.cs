@@ -12,32 +12,53 @@ public class EnemyFollow : MonoBehaviour
     [SerializeField] private float stopDistance = 2f;
 
     private NavMeshAgent agent;
+    private Animator anim;
+    private bool following = true;
 
     void Awake()
     {
         agent = GetComponent<NavMeshAgent>();
+        anim = GetComponentInChildren<Animator>();
     }
 
     void Update()
     {
-        if (player == null || agent == null)
+        if (!following || player == null)
             return;
+
+        if (agent == null || !agent.enabled || !agent.isOnNavMesh)
+            return;
+
+        float currentSpeed = agent.velocity.magnitude;
+
+        if (anim != null)
+            anim.SetFloat("Speed", currentSpeed);
 
         float distance = Vector3.Distance(
             transform.position,
             player.position
         );
 
-        if (distance <= detectionDistance)
-        {
-            agent.isStopped = distance <= stopDistance;
+        bool shouldStop =
+            distance > detectionDistance ||
+            distance <= stopDistance;
 
-            if (!agent.isStopped)
-            {
-                agent.SetDestination(player.position);
-            }
+        if (agent.isStopped != shouldStop)
+        {
+            agent.isStopped = shouldStop;
         }
-        else
+
+        if (!shouldStop)
+        {
+            agent.SetDestination(player.position);
+        }
+    }
+
+    public void StopFollowing()
+    {
+        following = false;
+
+        if (agent != null && agent.enabled && agent.isOnNavMesh)
         {
             agent.isStopped = true;
         }

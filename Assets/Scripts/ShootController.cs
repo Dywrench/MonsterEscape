@@ -184,6 +184,20 @@ public void RegisterDestroyedObject(string objectTag)
             door1 = null;
         }
     }
+
+    PlayerController playerController =
+        Player != null ? Player.GetComponent<PlayerController>() : null;
+
+    if (playerController != null)
+    {
+        if (objectTag == "Enemy")
+            playerController.AddPoints(20);
+        else if (
+            objectTag.Equals("vase", System.StringComparison.OrdinalIgnoreCase) ||
+            objectTag.Equals("rock", System.StringComparison.OrdinalIgnoreCase)
+        )
+            playerController.AddPoints(10);
+    }
 }
 
 public void CompleteObjectHit(GameObject obj, string objectTag)

@@ -1229,6 +1229,7 @@ GameObject:
   m_Component:
   - component: {fileID: 425328}
   - component: {fileID: 9581600}
+  - component: {fileID: 5271325700129338265}
   m_Layer: 3
   m_Name: Green
   m_TagString: Enemy
@@ -1275,6 +1276,22 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &5271325700129338265
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 132738}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0c19233122c68664dac7845f5d50c349, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectResistance
+  minResistance: 1
+  maxResistance: 6
+  deathTrigger: Die
+  deathDuration: 3
 --- !u!1 &133102
 GameObject:
   m_ObjectHideFlags: 0

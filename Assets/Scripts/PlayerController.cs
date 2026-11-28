@@ -17,6 +17,7 @@ public class PlayerController : MonoBehaviour
     private ParticleSystem particlesSystem;
     private Vector3 position;
     private int counter;
+    private static int totalScore;
     // variable para mostrar el contador en la UI
     private Animator anim;
     public GameObject power;
@@ -43,9 +44,24 @@ public class PlayerController : MonoBehaviour
         healingEffect.SetActive(false);
         healingParticles.SetActive(false);
 
-        textCounter.text = "Counter: " + counter.ToString(); 
+        UpdateScoreDisplay();
         
     }
+
+    public void AddPoints(int points)
+    {
+        totalScore += points;
+        UpdateScoreDisplay();
+    }
+
+    private void UpdateScoreDisplay()
+    {
+        if (textCounter != null)
+        {
+            textCounter.text = "Puntos: " + totalScore;
+        }
+    }
+
     // Update is called once per frame
     void Update()
     {
@@ -235,7 +251,7 @@ private IEnumerator StopShootParticles()
             particlesSystem = particles.GetComponent<ParticleSystem>(); // se obtiene el componente del sistema de particulas
             particlesSystem.Play(); // se activa el sistema de particulas
             counter++; // incrementa el contador de objetos recolectados
-            textCounter.text = "Counter: " + counter.ToString(); // actualiza el texto del contador en la UI
+            AddPoints(15);
             // desactiva el objeto recolectable (lo oculta de la escena)  
             other.gameObject.SetActive(false);
             StartCoroutine(StopParticles(particlesSystem)); 
