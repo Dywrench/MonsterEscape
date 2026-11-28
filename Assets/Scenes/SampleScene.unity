@@ -3378,9 +3378,6 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 168864, guid: 281a986484325de459dc1b3709335bc5, type: 3}
       insertIndex: -1
       addedObject: {fileID: 337642423}
-    - targetCorrespondingSourceObject: {fileID: 163610, guid: 281a986484325de459dc1b3709335bc5, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1826421154}
   m_SourcePrefab: {fileID: 100100000, guid: 281a986484325de459dc1b3709335bc5, type: 3}
 --- !u!1001 &740362959
 PrefabInstance:
@@ -9144,27 +9141,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 485588, guid: eb58e8f2831a51f45a44a261e6710cdd, type: 3}
   m_PrefabInstance: {fileID: 1512195177}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1826421150 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 163610, guid: 281a986484325de459dc1b3709335bc5, type: 3}
-  m_PrefabInstance: {fileID: 714836087}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &1826421154
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1826421150}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0c19233122c68664dac7845f5d50c349, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ObjectResistance
-  minResistance: 2
-  maxResistance: 5
-  deathTrigger: Die
-  deathDuration: 1.5
 --- !u!4 &1839309305 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7388096589023172655, guid: 54d42c6b4384c64428266e24a9fb2731, type: 3}
