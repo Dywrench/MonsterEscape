@@ -8,6 +8,21 @@ public class PortalManager : MonoBehaviour
     public GameObject portal;
     public Transform spawnNivel2;
     public TextMeshProUGUI levelMessage;
+    [SerializeField] private GameObject level2Chest;
+    [SerializeField] private GameObject level2Ferry;
+    [SerializeField] private GameObject level2Torch;
+    [SerializeField] private GameObject level2Ruins;
+    [SerializeField] private GameObject level2Gold;
+    [SerializeField] private GameObject level2Coin;
+    [SerializeField] private GameObject level2Bones;
+    [SerializeField] private GameObject level2Pedestal;
+
+    public void StartLevel2Challenge(EnemyFollow[] dragons, Transform platforms, GameObject player)
+    {
+        platforms.gameObject.AddComponent<Level2Challenge>().Initialize(
+            dragons, player, level2Chest, level2Ferry,
+            level2Torch, level2Ruins, level2Gold, level2Coin, level2Bones, level2Pedestal);
+    }
 
     private bool portalActivated = false;
     private bool teleporting = false;
@@ -16,6 +31,7 @@ public class PortalManager : MonoBehaviour
     {
         if (levelMessage != null)
             levelMessage.gameObject.SetActive(false);
+
     }
 
     private void Update()
@@ -60,12 +76,30 @@ public class PortalManager : MonoBehaviour
 
         yield return new WaitForSeconds(2f);
 
-        player.transform.position = spawnNivel2.position;
-        player.transform.rotation = spawnNivel2.rotation;
+        MoveToLevel2Spawn(player);
+        player.GetComponent<PlayerDeathAndContactDamage>()?.SetLevel2Checkpoint(this);
+
+        Debug.Log($"Jugador trasladado al nivel 2: {player.transform.position}", player);
 
         if (levelMessage != null)
             levelMessage.gameObject.SetActive(false);
 
         teleporting = false;
+    }
+
+    public void MoveToLevel2Spawn(GameObject player)
+    {
+        player.GetComponent<StarterAssets.ThirdPersonController>()?.SetMovingPlatform(null);
+        CharacterController controller = player.GetComponent<CharacterController>();
+        bool restoreController = controller != null && controller.enabled;
+        if (restoreController)
+            controller.enabled = false;
+
+        player.transform.SetPositionAndRotation(spawnNivel2.position, spawnNivel2.rotation);
+        Physics.SyncTransforms();
+
+        if (restoreController)
+            controller.enabled = true;
+
     }
 }

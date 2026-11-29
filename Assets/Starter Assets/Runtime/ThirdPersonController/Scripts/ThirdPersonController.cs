@@ -108,6 +108,7 @@ namespace StarterAssets
         private Transform _movingPlatform;
         private Vector3 _lastPlatformPosition;
         private Vector3 _lastPlatformVelocity;
+        private bool _predictPlatformGround;
 
         private const float _threshold = 0.01f;
 
@@ -183,6 +184,8 @@ namespace StarterAssets
             // set sphere position, with offset
             Vector3 spherePosition = new Vector3(transform.position.x, transform.position.y - GroundedOffset,
                 transform.position.z);
+            if (_predictPlatformGround && _movingPlatform != null)
+                spherePosition += _movingPlatform.position - _lastPlatformPosition;
             Grounded = Physics.CheckSphere(spherePosition, GroundedRadius, GroundLayers,
                 QueryTriggerInteraction.Ignore);
 
@@ -263,6 +266,9 @@ namespace StarterAssets
                 _speed = targetSpeed;
             }
 
+            if (_predictPlatformGround && _movingPlatform != null && _input.move == Vector2.zero)
+                _speed = 0f;
+
             _animationBlend = Mathf.Lerp(_animationBlend, targetSpeed, Time.deltaTime * SpeedChangeRate);
             if (_animationBlend < 0.01f) _animationBlend = 0f;
 
@@ -301,11 +307,12 @@ namespace StarterAssets
             }
         }
 
-        public void SetMovingPlatform(Transform platform)
+        public void SetMovingPlatform(Transform platform, bool predictPlatformGround = false)
         {
             if (platform == _movingPlatform) return;
 
             _movingPlatform = platform;
+            _predictPlatformGround = predictPlatformGround;
             if (_movingPlatform != null)
                 _lastPlatformPosition = _movingPlatform.position;
         }

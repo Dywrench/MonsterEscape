@@ -22,6 +22,8 @@ public class PlayerController : MonoBehaviour
     private Vector3 position;
     private int counter;
     private static int totalScore;
+    public int TotalScore => totalScore;
+    public static void ResetScore() => totalScore = 0;
     public GameObject keyDoor;
     // variable para mostrar el contador en la UI
     private Animator anim;

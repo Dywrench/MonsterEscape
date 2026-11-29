@@ -9,8 +9,10 @@ public class ShootController : MonoBehaviour
     public TextMeshProUGUI textVaseCounter;
     private int vaseCounter; 
     private int counter;
+    public int DragonsDestroyed => counter;
+    public int ObstaclesDestroyed { get; private set; }
     public GameObject Player; //El objeto que representa al jugador en la escena
-    public float TimeBetweenShooting = 1f;// Tiempo entre disparos
+    public float TimeBetweenShooting = 1.5f;// Tiempo entre disparos
     public float range = 100f; // Rango del disparo
     public GameObject door1;
 
@@ -60,7 +62,7 @@ public class ShootController : MonoBehaviour
     {
         timer += Time.deltaTime; // Se incrementa el temporizador con el tiempo transcurrido desde el último frame
 
-        if (timer >= TimeBetweenShooting * effectsDisplayTime) //el tiempo transcurrido desde el último disparo es mayor o igual al tiempo entre disparos multiplicado por el tiempo de visualización de efectos
+        if (timer >= effectsDisplayTime)
         {
             DisableEffects();
         }
@@ -70,6 +72,41 @@ public class ShootController : MonoBehaviour
             Shoot();
             
         }
+    }
+
+    private static Camera GetAimCamera()
+    {
+        Camera aimCamera = Camera.main;
+        return aimCamera != null ? aimCamera : FindFirstObjectByType<Camera>();
+    }
+
+    private void OnGUI()
+    {
+        if (Event.current.type != EventType.Repaint || Time.timeScale <= 0f)
+            return;
+
+        Camera aimCamera = GetAimCamera();
+        if (aimCamera == null)
+            return;
+
+        Vector2 center = aimCamera.pixelRect.center;
+        center.y = Screen.height - center.y;
+        Color previousColor = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, 0.8f);
+        DrawReticle(center, 4f);
+        GUI.color = new Color(1f, 1f, 1f, 0.95f);
+        DrawReticle(center, 2f);
+        GUI.color = previousColor;
+    }
+
+    private static void DrawReticle(Vector2 center, float thickness)
+    {
+        Texture2D pixel = Texture2D.whiteTexture;
+        float half = thickness * 0.5f;
+        GUI.DrawTexture(new Rect(center.x - 11f, center.y - half, 7f, thickness), pixel);
+        GUI.DrawTexture(new Rect(center.x + 4f, center.y - half, 7f, thickness), pixel);
+        GUI.DrawTexture(new Rect(center.x - half, center.y - 11f, thickness, 7f), pixel);
+        GUI.DrawTexture(new Rect(center.x - half, center.y + 4f, thickness, 7f), pixel);
     }
 
     void Shoot()
@@ -87,8 +124,24 @@ public class ShootController : MonoBehaviour
 
     shootRay.origin = location;
     shootRay.direction = transform.forward;
+    float shotDistance = range;
+    Camera aimCamera = GetAimCamera();
 
-    if (Physics.Raycast(shootRay, out shootHit, range, shootableMask))
+    if (aimCamera != null)
+    {
+        Ray aimRay = aimCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+        Vector3 aimPoint = Physics.Raycast(aimRay, out RaycastHit aimHit, range, shootableMask)
+            ? aimHit.point
+            : aimRay.GetPoint(range);
+        Vector3 fromHand = aimPoint - location;
+        if (fromHand.sqrMagnitude > 0.001f && Vector3.Dot(fromHand, aimRay.direction) > 0f)
+        {
+            shootRay.direction = fromHand.normalized;
+            shotDistance = Mathf.Min(range, fromHand.magnitude + 0.02f);
+        }
+    }
+
+    if (Physics.Raycast(shootRay, out shootHit, shotDistance, shootableMask))
     {
         DrawMagicBeam(location, shootHit.point);
 
@@ -141,7 +194,7 @@ public class ShootController : MonoBehaviour
     {
         DrawMagicBeam(
             location,
-            shootRay.origin + shootRay.direction * range
+            shootRay.GetPoint(shotDistance)
         );
     }
 }
@@ -165,6 +218,9 @@ public void PlayDestroyParticles(string objectTag, Vector3 position)
 
 public void RegisterDestroyedObject(string objectTag)
 {
+    if (objectTag == "vase" || objectTag == "rock")
+        ObstaclesDestroyed++;
+
     if (objectTag == "Enemy")
     {
         counter++;

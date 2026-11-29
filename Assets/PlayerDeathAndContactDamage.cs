@@ -29,6 +29,9 @@ public class PlayerDeathAndContactDamage : MonoBehaviour
 
     private float nextDamageTime;
     private bool isEliminated;
+    private PortalManager level2Checkpoint;
+
+    public void SetLevel2Checkpoint(PortalManager checkpoint) => level2Checkpoint = checkpoint;
 
     // Conserva la señal mientras se recarga la escena.
     private static bool playReviveAfterReload;
@@ -155,7 +158,8 @@ public class PlayerDeathAndContactDamage : MonoBehaviour
             hit.collider.GetComponentInParent<PlatformMovementX>();
 
         thirdPersonController.SetMovingPlatform(
-            platform != null ? platform.transform : null
+            platform != null ? platform.transform : null,
+            platform != null && platform.UsesConfiguredRoute
         );
     }
 
@@ -178,9 +182,6 @@ public class PlayerDeathAndContactDamage : MonoBehaviour
             return;
 
         isEliminated = true;
-
-        // Guardar que debe reproducirse Revive al recargar.
-        playReviveAfterReload = true;
 
         // Activar animación de muerte.
         if (playerAnimator != null)
@@ -212,6 +213,23 @@ public class PlayerDeathAndContactDamage : MonoBehaviour
         // Esperar a que termine la animación de muerte.
         yield return new WaitForSecondsRealtime(restartDelay);
 
+        if (level2Checkpoint != null)
+        {
+            level2Checkpoint.MoveToLevel2Spawn(gameObject);
+            health.SetHealth(health.MaxHealth);
+            nextDamageTime = Time.time + damageInterval;
+            isEliminated = false;
+            UpdateHealthText();
+            if (thirdPersonController != null)
+                thirdPersonController.enabled = true;
+            if (TryGetComponent(out PlayerController playerController))
+                playerController.enabled = true;
+            yield return PlayReviveAnimation();
+            Debug.Log("Jugador reaparecido en el nivel 2.", this);
+            yield break;
+        }
+
+        playReviveAfterReload = true;
         int sceneIndex =
             SceneManager.GetActiveScene().buildIndex;
 
