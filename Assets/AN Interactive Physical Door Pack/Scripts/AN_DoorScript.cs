@@ -23,6 +23,10 @@ public class AN_DoorScript : MonoBehaviour
     [Tooltip("Speed for door opening, degrees per sec")]
     public float OpenSpeed = 3f;
 
+    [Header("Door collision")]
+    [Tooltip("Colliders the moving door leaf should pass through, such as its doorway frame.")]
+    public Collider[] CollidersToIgnore;
+
 
     // Hinge
     [HideInInspector]
@@ -36,6 +40,16 @@ public class AN_DoorScript : MonoBehaviour
         rbDoor = GetComponent<Rigidbody>();
         hinge = GetComponent<HingeJoint>();
         HeroInteractive = FindObjectOfType<AN_HeroInteractive>();
+
+        Collider doorCollider = GetComponent<Collider>();
+        if (doorCollider != null && CollidersToIgnore != null)
+        {
+            foreach (Collider other in CollidersToIgnore)
+            {
+                if (other != null && other != doorCollider)
+                    Physics.IgnoreCollision(doorCollider, other, true);
+            }
+        }
     }
 
     void Update()
@@ -93,6 +107,7 @@ public class AN_DoorScript : MonoBehaviour
         if (HeroInteractive == null)
             HeroInteractive = FindObjectOfType<AN_HeroInteractive>();
 
+
         if (HeroInteractive == null) return 1f;
 
         Vector3 hingePoint = hinge != null
@@ -109,15 +124,27 @@ public class AN_DoorScript : MonoBehaviour
     {
         if (hinge == null || rbDoor == null) return;
 
+        float currentAngle = hinge.angle;
+        bool returningToClosed = !isOpened && Mathf.Abs(currentAngle) > 0.5f;
+        bool allowSwing = isOpened || returningToClosed;
+
         hinge.useSpring = false;
         hinge.useLimits = true;
-        hingeLim.min = -85f;
-        hingeLim.max = 85f;
+        // A closed door is physically held shut. It can only swing after Action()
+        // sets isOpened to true; if it is closing, it can still return to zero.
+        hingeLim.min = allowSwing ? -85f : -0.5f;
+        hingeLim.max = allowSwing ? 85f : 0.5f;
         hinge.limits = hingeLim;
 
+        if (!allowSwing)
+        {
+            hinge.useMotor = false;
+            return;
+        }
+
         float targetAngle = isOpened ? 85f * openDirection : 0f;
-        float angleToTarget = Mathf.DeltaAngle(hinge.angle, targetAngle);
-        if (Mathf.Abs(angleToTarget) > 1.5f)
+        float angleToTarget = Mathf.DeltaAngle(currentAngle, targetAngle);
+        if (Mathf.Abs(angleToTarget) > 0.5f)
         {
             JointMotor motor = hinge.motor;
             motor.targetVelocity = Mathf.Sign(angleToTarget) * Mathf.Max(OpenSpeed, 0.5f) * 30f;

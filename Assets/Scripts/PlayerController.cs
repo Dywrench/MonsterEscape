@@ -48,7 +48,6 @@ public class PlayerController : MonoBehaviour
         // se inicializa el texto del contador en la UI
         healingEffect.SetActive(false);
         healingParticles.SetActive(false);
-        keyDoor.SetActive(true);
         UpdateScoreDisplay();
         
     }
@@ -56,7 +55,7 @@ public class PlayerController : MonoBehaviour
     public void AddPoints(int points)
     {
         totalScore += points;
-        if (totalScore>=150)
+        if (totalScore>=400)
         {
             keyDoor.SetActive(true);
         }
