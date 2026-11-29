@@ -7,7 +7,11 @@ public class PlayerController : MonoBehaviour
 {
     private const float HealingDuration = 3f;
     private const float HealingCooldown = 10f;
-
+    // Gemas especiales para los pilares
+    // Gemas especiales para los pilares
+    private int pillarGemCount = 0;
+    private const int RequiredPillarGems = 6;
+    private bool pillarsUnlocked = false;
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     private InputSystem_Actions controls;
     public float speed;
@@ -18,6 +22,7 @@ public class PlayerController : MonoBehaviour
     private Vector3 position;
     private int counter;
     private static int totalScore;
+    public GameObject keyDoor;
     // variable para mostrar el contador en la UI
     private Animator anim;
     public GameObject power;
@@ -43,7 +48,7 @@ public class PlayerController : MonoBehaviour
         // se inicializa el texto del contador en la UI
         healingEffect.SetActive(false);
         healingParticles.SetActive(false);
-
+        keyDoor.SetActive(true);
         UpdateScoreDisplay();
         
     }
@@ -51,6 +56,10 @@ public class PlayerController : MonoBehaviour
     public void AddPoints(int points)
     {
         totalScore += points;
+        if (totalScore>=150)
+        {
+            keyDoor.SetActive(true);
+        }
         UpdateScoreDisplay();
     }
 
@@ -256,6 +265,21 @@ private IEnumerator StopShootParticles()
             other.gameObject.SetActive(false);
             StartCoroutine(StopParticles(particlesSystem)); 
         }
+        
+        if (other.gameObject.CompareTag("CollectablePillar"))
+        {
+          pillarGemCount++;
+
+          if (pillarGemCount >= RequiredPillarGems)
+          {
+        pillarsUnlocked = true;
+        Debug.Log("¡Los pilares han sido desbloqueados!");
+         }
+
+          Debug.Log("Gemas especiales recolectadas: " + pillarGemCount + "/" + RequiredPillarGems);
+
+            other.gameObject.SetActive(false);
+        }
         else // el objeto no es recolectable
         {
            
@@ -274,7 +298,18 @@ private IEnumerator StopShootParticles()
         return false;
     }
 
-    
+     public bool HasPillarGems()
+    {
+    return pillarsUnlocked;
+    }
 
+    public bool ConsumePillarGem()
+    {
+    if (!pillarsUnlocked || pillarGemCount <= 0)
+        return false;
+
+     pillarGemCount--;
+        return true;
+}
 
 }
