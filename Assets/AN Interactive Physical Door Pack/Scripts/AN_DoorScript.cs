@@ -1,5 +1,3 @@
-﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class AN_DoorScript : MonoBehaviour
@@ -25,17 +23,13 @@ public class AN_DoorScript : MonoBehaviour
     [Tooltip("Speed for door opening, degrees per sec")]
     public float OpenSpeed = 3f;
 
-    // NearView()
-    float distance;
-    float angleView;
-    Vector3 direction;
 
     // Hinge
     [HideInInspector]
     public Rigidbody rbDoor;
     HingeJoint hinge;
     JointLimits hingeLim;
-    float currentLim;
+    float openDirection = 1f;
 
     void Start()
     {
@@ -46,11 +40,24 @@ public class AN_DoorScript : MonoBehaviour
 
     void Update()
     {
-        if ( !Remote && Input.GetKeyDown(KeyCode.E) && NearView() )
+        if ( !Remote && Input.GetKeyDown(KeyCode.T) )
             Action();
         
     }
 
+    public void UnlockWithKey(bool redKey)
+    {
+        if (redKey)
+        {
+            RedLocked = false;
+            if (HeroInteractive != null) HeroInteractive.RedKey = false;
+        }
+        else
+        {
+            BlueLocked = false;
+            if (HeroInteractive != null) HeroInteractive.BlueKey = false;
+        }
+    }
     public void Action() // void to open/close door
     {
         if (!Locked)
@@ -74,38 +81,54 @@ public class AN_DoorScript : MonoBehaviour
             }
             else if (!isOpened && CanOpen && !RedLocked && !BlueLocked)
             {
+                openDirection = GetOpenDirectionAwayFromPlayer();
                 isOpened = true;
-                rbDoor.AddRelativeTorque(new Vector3(0, 0, 20f)); 
             }
         
         }
     }
 
-    bool NearView() // it is true if you near interactive object
+    float GetOpenDirectionAwayFromPlayer()
     {
-        distance = Vector3.Distance(transform.position, Camera.main.transform.position);
-        direction = transform.position - Camera.main.transform.position;
-        angleView = Vector3.Angle(Camera.main.transform.forward, direction);
-        if (distance < 3f) return true; // angleView < 35f && 
-        else return false;
-    }
+        if (HeroInteractive == null)
+            HeroInteractive = FindObjectOfType<AN_HeroInteractive>();
 
-    private void FixedUpdate() // door is physical object
+        if (HeroInteractive == null) return 1f;
+
+        Vector3 hingePoint = hinge != null
+            ? hinge.transform.TransformPoint(hinge.anchor)
+            : transform.position;
+        float playerSide = Vector3.Dot(
+            HeroInteractive.transform.position - hingePoint,
+            transform.up);
+
+        // The door swings away from whichever side the player approaches.
+        return Mathf.Abs(playerSide) < 0.001f ? 1f : Mathf.Sign(playerSide);
+    }
+    private void FixedUpdate()
     {
-        if (isOpened)
+        if (hinge == null || rbDoor == null) return;
+
+        hinge.useSpring = false;
+        hinge.useLimits = true;
+        hingeLim.min = -85f;
+        hingeLim.max = 85f;
+        hinge.limits = hingeLim;
+
+        float targetAngle = isOpened ? 85f * openDirection : 0f;
+        float angleToTarget = Mathf.DeltaAngle(hinge.angle, targetAngle);
+        if (Mathf.Abs(angleToTarget) > 1.5f)
         {
-            currentLim = 85f;
+            JointMotor motor = hinge.motor;
+            motor.targetVelocity = Mathf.Sign(angleToTarget) * Mathf.Max(OpenSpeed, 0.5f) * 30f;
+            motor.force = 100f;
+            motor.freeSpin = false;
+            hinge.motor = motor;
+            hinge.useMotor = true;
         }
         else
         {
-            // currentLim = hinge.angle; // door will closed from current opened angle
-            if (currentLim > 1f)
-                currentLim -= .5f * OpenSpeed;
+            hinge.useMotor = false;
         }
-
-        // using values to door object
-        hingeLim.max = currentLim;
-        hingeLim.min = -currentLim;
-        hinge.limits = hingeLim;
     }
 }
