@@ -198,8 +198,8 @@ public sealed class MedievalHud : MonoBehaviour
         }
         else if (player.TotalScore < PlayerController.DoorScoreRequired)
         {
-            objectives.SetText("Abre la puerta  {0:0}/{1:0} puntos",
-                player.TotalScore, PlayerController.DoorScoreRequired);
+            objectives.SetText("Consigue {0:0} puntos",
+                PlayerController.DoorScoreRequired);
         }
         else if (player.RedGemsCollected < PlayerController.RequiredPillarGems)
         {

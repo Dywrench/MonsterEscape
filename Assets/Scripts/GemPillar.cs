@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class GemPillar : MonoBehaviour
 {
@@ -27,7 +28,7 @@ public class GemPillar : MonoBehaviour
         if (playerController == null)
             return;
 
-        if (Input.GetKeyDown(KeyCode.Q))
+        if (Keyboard.current?.qKey.wasPressedThisFrame == true)
             TryPlaceGem(playerController);
     }
 
