@@ -183,7 +183,7 @@ public sealed class MedievalHud : MonoBehaviour
             gems.gameObject.SetActive(remaining > 0);
             if (remaining == 0)
             {
-                objectives.text = "Recoge el cofre de la isla central";
+                objectives.text = level2.ShouldVisitRewardPortal ? "Dirígete al portal" : "Toca el cofre";
             }
             else
             {

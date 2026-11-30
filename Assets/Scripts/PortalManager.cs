@@ -11,18 +11,14 @@ public class PortalManager : MonoBehaviour
     public TextMeshProUGUI levelMessage;
     [SerializeField] private AudioClip teleportSound;
     [SerializeField] private GameObject level2Chest;
-    [SerializeField] private GameObject level2Torch;
-    [SerializeField] private GameObject level2Ruins;
-    [SerializeField] private GameObject level2Gold;
+    [SerializeField] private GameObject level2RewardPortal;
+    public GameObject Level2RewardPortal => level2RewardPortal;
     [SerializeField] private GameObject level2Coin;
-    [SerializeField] private GameObject level2Bones;
 
     public bool TryStartLevel2Challenge(EnemyFollow[] dragons, Transform platforms, GameObject player)
     {
         var challenge = platforms.gameObject.AddComponent<Level2Challenge>();
-        if (challenge.Initialize(
-            dragons, player, level2Chest,
-            level2Torch, level2Ruins, level2Gold, level2Coin, level2Bones))
+        if (challenge.Initialize(dragons, player, level2Chest, level2Coin, this))
             return true;
 
         Destroy(challenge);
@@ -98,8 +94,7 @@ public class PortalManager : MonoBehaviour
             (!player.TryGetComponent(out Health health) || health.IsAlive))
         {
             MoveToLevel2Spawn(player);
-            if (teleportAudio != null)
-                teleportAudio.PlayOneShot(teleportSound);
+            PlayTeleportSound();
             player.GetComponent<PlayerDeathAndContactDamage>()?.SetLevel2Checkpoint(this);
             Debug.Log($"Jugador trasladado al nivel 2: {player.transform.position}", player);
         }
@@ -112,13 +107,24 @@ public class PortalManager : MonoBehaviour
 
     public void MoveToLevel2Spawn(GameObject player)
     {
+        MovePlayer(player, spawnNivel2.position, spawnNivel2.rotation);
+    }
+
+    public void PlayTeleportSound()
+    {
+        if (teleportAudio != null)
+            teleportAudio.PlayOneShot(teleportSound);
+    }
+
+    public static void MovePlayer(GameObject player, Vector3 position, Quaternion rotation)
+    {
         player.GetComponent<StarterAssets.ThirdPersonController>()?.SetMovingPlatform(null);
         CharacterController controller = player.GetComponent<CharacterController>();
         bool restoreController = controller != null && controller.enabled;
         if (restoreController)
             controller.enabled = false;
 
-        player.transform.SetPositionAndRotation(spawnNivel2.position, spawnNivel2.rotation);
+        player.transform.SetPositionAndRotation(position, rotation);
         Physics.SyncTransforms();
 
         if (restoreController)

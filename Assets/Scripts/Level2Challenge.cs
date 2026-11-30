@@ -9,6 +9,12 @@ public sealed class Level2Challenge : MonoBehaviour
     private readonly List<Transform> coins = new List<Transform>();
     private GameObject player;
     private GameObject chest;
+    private GameObject rewardPortal;
+    private PortalManager portalManager;
+    private Vector3 rewardArrival;
+    private bool usedRewardPortal;
+
+    public bool ShouldVisitRewardPortal => rewardPortal != null && !usedRewardPortal;
     private ShootController shooting;
     private PlayerController scoring;
     private Health playerHealth;
@@ -16,10 +22,9 @@ public sealed class Level2Challenge : MonoBehaviour
     private bool finished;
     private float previousTimeScale;
 
-    public bool Initialize(EnemyFollow[] spawnedDragons, GameObject target, GameObject chestPrefab,
-        GameObject torch, GameObject ruins, GameObject gold,
-        GameObject coin, GameObject bones)
+    public bool Initialize(EnemyFollow[] spawnedDragons, GameObject target, GameObject chestPrefab, GameObject coin, PortalManager manager)
     {
+        portalManager = manager;
         dragons = spawnedDragons;
         player = target;
         scoring = player.GetComponent<PlayerController>();
@@ -29,8 +34,117 @@ public sealed class Level2Challenge : MonoBehaviour
         if (shooting == null)
             shooting = FindFirstObjectByType<ShootController>();
 
+        var islands = FindIslands(transform);
+
+        if (islands.Count < 3 || chestPrefab == null ||
+            !TryRewardPosition(islands[1], out Vector3 rewardPosition))
+        {
+            Debug.LogError("Nivel 2: faltan las tres islas navegables o el cofre final.", this);
+            enabled = false;
+            return false;
+        }
+
+        chest = Instantiate(chestPrefab, rewardPosition, Quaternion.identity, transform);
+        chest.name = "Cofre final";
+        chest.transform.localScale *= 2.5f;
+        chest.SetActive(false);
+
+        PrepareRewardPortal(islands, rewardPosition);
+        foreach (Collider island in islands)
+            PlaceCoins(island, coin);
+        return true;
+    }
+
+    private void PrepareRewardPortal(List<Collider> islands, Vector3 rewardPosition)
+    {
+        var statue = GameObject.Find("/SM_St2");
+        if (statue == null || portalManager.Level2RewardPortal == null)
+            return;
+
+        Vector3 statuePosition = statue.transform.position;
+        Collider nearest = FindNearestIsland(islands, statuePosition);
+
+        Vector3 inward = Vector3.ProjectOnPlane(nearest.bounds.center - statuePosition, Vector3.up).normalized;
+        // Right as seen by the player facing the statue.
+        Vector3 lateralOffset = Vector3.Cross(inward, Vector3.up) * 2f;
+        Vector3 entrance = default;
+        bool foundEntrance = false;
+        // Start beyond the full silhouette, including the pedestal.
+        float statueFront = 0f;
+        foreach (var renderer in statue.GetComponentsInChildren<Renderer>())
+        {
+            Bounds bounds = renderer.bounds;
+            float front = Vector3.Dot(bounds.center - statuePosition, inward) +
+                Mathf.Abs(inward.x) * bounds.extents.x + Mathf.Abs(inward.z) * bounds.extents.z;
+            statueFront = Mathf.Max(statueFront, front);
+        }
+
+        float firstDistance = statueFront + 4f;
+        for (float distance = firstDistance; distance <= firstDistance + 20f; distance += 2f)
+        {
+            if (TryGround(nearest, statuePosition + lateralOffset + inward * distance, out entrance) && HasRoom(entrance))
+            {
+                foundEntrance = true;
+                break;
+            }
+        }
+
+        if (!foundEntrance || !TryArrival(islands[1], rewardPosition, out rewardArrival))
+        {
+            Debug.LogWarning("Nivel 2: no se encontró un suelo despejado para el portal del cofre.", this);
+            return;
+        }
+
+        rewardPortal = Instantiate(portalManager.Level2RewardPortal, entrance + Vector3.up * 1.5f,
+            Quaternion.LookRotation(inward), transform);
+        rewardPortal.name = "Portal al cofre";
+        foreach (var collider in rewardPortal.GetComponentsInChildren<Collider>(true))
+            collider.enabled = false;
+        rewardPortal.SetActive(false);
+    }
+
+    private static bool TryArrival(Collider island, Vector3 reward, out Vector3 arrival)
+    {
+        for (float distance = 7f; distance >= 5f; distance--)
+        for (int angle = 0; angle < 360; angle += 30)
+        {
+            Vector3 offset = Quaternion.Euler(0f, angle, 0f) * Vector3.forward * distance;
+            if (TryGround(island, reward + offset, out arrival) &&
+                Mathf.Abs(arrival.y - reward.y) < 1f && HasRoom(arrival))
+                return true;
+        }
+
+        arrival = default;
+        return false;
+    }
+
+    private static bool HasRoom(Vector3 ground)
+    {
+        return !Physics.CheckCapsule(ground + Vector3.up * 0.9f, ground + Vector3.up * 2f,
+            0.65f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+    }
+
+
+    internal static Collider FindNearestIsland(List<Collider> islands, Vector3 point)
+    {
+        Collider nearest = null;
+        float nearestDistance = float.PositiveInfinity;
+        foreach (var island in islands)
+        {
+            float distance = (island.bounds.center - point).sqrMagnitude;
+            if (distance >= nearestDistance)
+                continue;
+
+            nearest = island;
+            nearestDistance = distance;
+        }
+        return nearest;
+    }
+
+    internal static List<Collider> FindIslands(Transform platforms)
+    {
         var islands = new List<Collider>();
-        foreach (Transform island in transform)
+        foreach (Transform island in platforms)
         {
             Collider ground = null;
             float largest = 0f;
@@ -52,29 +166,8 @@ public sealed class Level2Challenge : MonoBehaviour
             islands.RemoveRange(3, islands.Count - 3);
         islands.Sort((a, b) => a.bounds.center.z.CompareTo(b.bounds.center.z));
 
-        if (islands.Count < 3 || chestPrefab == null ||
-            !TryRewardPosition(islands[1], out Vector3 rewardPosition))
-        {
-            Debug.LogError("Nivel 2: faltan las tres islas navegables o el cofre final.", this);
-            enabled = false;
-            return false;
-        }
-
-        chest = Instantiate(chestPrefab, rewardPosition, Quaternion.identity, transform);
-        chest.name = "Cofre final";
-        chest.transform.localScale *= 2.5f;
-        chest.SetActive(false);
-
-        for (int i = 0; i < islands.Count; i++)
-        {
-            Collider island = islands[i];
-            DecorateIsland(island, torch, ruins, gold, coin);
-            DecorateLandmarks(island, torch, ruins, gold, bones, i == 1);
-        }
-        return true;
+        return islands;
     }
-
-
 
     private static float Footprint(Collider ground)
     {
@@ -114,54 +207,25 @@ public sealed class Level2Challenge : MonoBehaviour
         return false;
     }
 
-    private void DecorateIsland(Collider island, GameObject torch, GameObject ruins, GameObject gold, GameObject coin)
+    private void PlaceCoins(Collider island, GameObject coin)
     {
         Bounds bounds = island.bounds;
         for (int side = -1; side <= 1; side += 2)
         {
             var sideOffset = Vector3.right * (bounds.extents.x * 0.52f * side);
-            PlaceProp(torch, island, bounds.center + sideOffset, 3f, side * 90f);
-            PlaceProp(ruins, island, bounds.center + sideOffset + Vector3.forward * (bounds.extents.z * 0.35f), 2f, side * 25f);
-            PlaceProp(gold, island, bounds.center + sideOffset - Vector3.forward * (bounds.extents.z * 0.28f), 2f, side * 35f);
-
             for (int step = -1; step <= 1; step++)
             {
                 Vector3 hint = bounds.center + sideOffset * 0.65f + Vector3.forward * (step * bounds.extents.z * 0.25f);
-                Transform pickup = PlaceProp(coin, island, hint, 2.5f, 0f);
-                if (pickup == null)
+                if (coin == null || !TryGround(island, hint, out Vector3 position))
                     continue;
-                pickup.position += Vector3.up * 1.25f;
-                coins.Add(pickup);
+
+                GameObject pickup = Instantiate(coin, position + Vector3.up * 1.25f,
+                    Quaternion.identity, transform);
+                pickup.transform.localScale *= 2.5f;
+                foreach (Collider collider in pickup.GetComponentsInChildren<Collider>())
+                    collider.enabled = false;
+                coins.Add(pickup.transform);
             }
-        }
-    }
-
-    private Transform PlaceProp(GameObject prefab, Collider island, Vector3 hint, float scale, float yaw)
-    {
-        if (prefab == null || !TryGround(island, hint, out Vector3 position))
-            return null;
-
-        GameObject prop = Instantiate(prefab, position, Quaternion.Euler(0f, yaw, 0f), transform);
-        prop.transform.localScale *= scale;
-        foreach (Collider collider in prop.GetComponentsInChildren<Collider>())
-            collider.enabled = false;
-        return prop.transform;
-    }
-
-    private void DecorateLandmarks(Collider island, GameObject torch, GameObject ruins,
-        GameObject gold, GameObject bones, bool central)
-    {
-        Bounds bounds = island.bounds;
-        for (int side = -1; side <= 1; side += 2)
-        {
-            Vector3 flank = Vector3.right * (side * bounds.extents.x * 0.4f);
-            Vector3 forward = Vector3.forward * (bounds.extents.z * 0.38f);
-            Vector3 landmark = bounds.center + flank - forward;
-            if (!central)
-                PlaceProp(ruins, island, landmark, 2.3f, side * 35f);
-            PlaceProp(torch, island, landmark + forward * 0.35f, 3.5f, side * 90f);
-            PlaceProp(central ? gold : bones, island, bounds.center + flank + forward * 0.5f, 3f, side * 55f);
-            PlaceProp(bones, island, bounds.center + flank * 1.35f - forward * 0.5f, 2f, side * 110f);
         }
     }
 
@@ -186,11 +250,26 @@ public sealed class Level2Challenge : MonoBehaviour
         }
 
         if (!chest.activeSelf && RemainingDragons() == 0)
+        {
             chest.SetActive(true);
+            if (rewardPortal != null)
+                rewardPortal.SetActive(true);
+        }
+
+        if (rewardPortal != null && rewardPortal.activeSelf &&
+            (player.transform.position + Vector3.up - rewardPortal.transform.position).sqrMagnitude <= 6.25f)
+        {
+            Vector3 facing = Vector3.ProjectOnPlane(chest.transform.position - rewardArrival, Vector3.up);
+            PortalManager.MovePlayer(player, rewardArrival + Vector3.up * 0.1f, Quaternion.LookRotation(facing));
+            usedRewardPortal = true;
+            portalManager.PlayTeleportSound();
+        }
 
         if (chest.activeSelf && (player.transform.position - chest.transform.position).sqrMagnitude <= 16f)
         {
             chest.SetActive(false);
+            if (rewardPortal != null)
+                rewardPortal.SetActive(false);
             finished = true;
             previousTimeScale = Time.timeScale;
             Time.timeScale = 0f;
@@ -227,11 +306,13 @@ public sealed class Level2Challenge : MonoBehaviour
         if (!finished)
             return;
 
-        var panel = new Rect((Screen.width - 360f) / 2f, (Screen.height - 180f) / 2f, 360f, 180f);
+        var panel = new Rect((Screen.width - 360f) / 2f, (Screen.height - 205f) / 2f, 360f, 205f);
         GUI.Box(panel, "¡Completaste MonsterEscape!");
         GUI.Label(new Rect(panel.x + 30f, panel.y + 46f, 300f, 28f), $"Puntuación final: {scoring?.TotalScore ?? 0}");
         GUI.Label(new Rect(panel.x + 30f, panel.y + 82f, 300f, 28f), $"Dragones eliminados: {shooting?.DragonsDestroyed ?? 0}");
-        GUI.Label(new Rect(panel.x + 30f, panel.y + 118f, 300f, 28f), $"Obstáculos destruidos: {shooting?.ObstaclesDestroyed ?? 0}");
+        GUI.Label(new Rect(panel.x + 30f, panel.y + 118f, 300f, 28f), $"Jarrones rotos: {shooting?.VasesDestroyed ?? 0}");
+        int otherObstacles = shooting == null ? 0 : shooting.ObstaclesDestroyed - shooting.VasesDestroyed;
+        GUI.Label(new Rect(panel.x + 30f, panel.y + 150f, 300f, 28f), $"Otros obstáculos destruidos: {otherObstacles}");
     }
 
     private void OnDestroy()
