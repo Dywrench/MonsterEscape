@@ -22,7 +22,7 @@ public class GemPillar : MonoBehaviour
         if (activated || player == null)
             return;
 
-        PlayerController playerController = player.GetComponent<PlayerController>();
+        PlayerController playerController = player.GetComponentInParent<PlayerController>();
 
         if (playerController == null)
             return;
@@ -59,7 +59,7 @@ public class GemPillar : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (other.CompareTag("Player"))
+        if (other.GetComponentInParent<PlayerController>() != null)
         {
             player = other.gameObject;
         }
@@ -67,7 +67,7 @@ public class GemPillar : MonoBehaviour
 
     private void OnTriggerExit(Collider other)
     {
-        if (other.CompareTag("Player"))
+        if (other.gameObject == player)
         {
             player = null;
         }

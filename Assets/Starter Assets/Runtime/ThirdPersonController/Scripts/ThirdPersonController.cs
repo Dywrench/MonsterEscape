@@ -185,13 +185,17 @@ namespace StarterAssets
             Vector3 spherePosition = new Vector3(transform.position.x, transform.position.y - GroundedOffset,
                 transform.position.z);
             if (_predictPlatformGround && _movingPlatform != null)
+            {
+                Physics.SyncTransforms();
                 spherePosition += _movingPlatform.position - _lastPlatformPosition;
+            }
             Grounded = Physics.CheckSphere(spherePosition, GroundedRadius, GroundLayers,
                 QueryTriggerInteraction.Ignore);
 
             if (!Grounded)
             {
                 _movingPlatform = null;
+                _predictPlatformGround = false;
             }
 
             // update animator if using character

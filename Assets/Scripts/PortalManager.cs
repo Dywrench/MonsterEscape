@@ -9,20 +9,25 @@ public class PortalManager : MonoBehaviour
     public Transform spawnNivel2;
     public TextMeshProUGUI levelMessage;
     [SerializeField] private GameObject level2Chest;
-    [SerializeField] private GameObject level2Ferry;
     [SerializeField] private GameObject level2Torch;
     [SerializeField] private GameObject level2Ruins;
     [SerializeField] private GameObject level2Gold;
     [SerializeField] private GameObject level2Coin;
     [SerializeField] private GameObject level2Bones;
-    [SerializeField] private GameObject level2Pedestal;
 
-    public void StartLevel2Challenge(EnemyFollow[] dragons, Transform platforms, GameObject player)
+    public bool TryStartLevel2Challenge(EnemyFollow[] dragons, Transform platforms, GameObject player)
     {
-        platforms.gameObject.AddComponent<Level2Challenge>().Initialize(
-            dragons, player, level2Chest, level2Ferry,
-            level2Torch, level2Ruins, level2Gold, level2Coin, level2Bones, level2Pedestal);
+        var challenge = platforms.gameObject.AddComponent<Level2Challenge>();
+        if (challenge.Initialize(
+            dragons, player, level2Chest,
+            level2Torch, level2Ruins, level2Gold, level2Coin, level2Bones))
+            return true;
+
+        Destroy(challenge);
+        return false;
     }
+
+    public bool CanEnterLevel2 => portalActivated && !teleporting && spawnNivel2 != null;
 
     private bool portalActivated = false;
     private bool teleporting = false;

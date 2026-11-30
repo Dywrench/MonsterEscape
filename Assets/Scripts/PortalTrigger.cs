@@ -21,17 +21,17 @@ public class PortalTrigger : MonoBehaviour
     {
         if (portalManager == null)
             portalManager = FindFirstObjectByType<PortalManager>();
-        if (portalManager == null)
+        if (portalManager == null || !portalManager.CanEnterLevel2)
             return;
 
-        SpawnLevel2Dragons(player);
-        portalManager.TeleportPlayer(player);
+        if (TrySpawnLevel2Dragons(player))
+            portalManager.TeleportPlayer(player);
     }
 
-    private void SpawnLevel2Dragons(GameObject player)
+    private bool TrySpawnLevel2Dragons(GameObject player)
     {
         if (level2DragonsSpawned)
-            return;
+            return true;
 
         GameObject level2Monsters = GameObject.Find("/Level2/Monstersl2");
         GameObject level2Platforms = GameObject.Find("/Level2/Platform2");
@@ -39,7 +39,7 @@ public class PortalTrigger : MonoBehaviour
         if (level2Monsters == null || level2Platforms == null)
         {
             Debug.LogError("No se encontraron Monstersl2 y Platform2 dentro de Level2.");
-            return;
+            return false;
         }
 
         EnemyFollow[] foundDragons =
@@ -50,7 +50,7 @@ public class PortalTrigger : MonoBehaviour
             Debug.LogError(
                 $"Monstersl2 solo contiene {foundDragons.Length} dragones; " +
                 $"se necesitan {Level2DragonCount}.");
-            return;
+            return false;
         }
 
         List<EnemyFollow> dragons = new List<EnemyFollow>(foundDragons);
@@ -63,33 +63,53 @@ public class PortalTrigger : MonoBehaviour
         {
             Debug.LogError(
                 $"Solo se encontraron {spawnPoints.Count} puntos validos en el NavMesh.");
-            return;
+            return false;
         }
 
-        // Solo se activan los diez elegidos después de validar sus puntos.
-        for (int i = 0; i < dragons.Count; i++)
-            dragons[i].gameObject.SetActive(i < Level2DragonCount);
-
+        var originalPositions = new Vector3[Level2DragonCount];
+        var originalActive = new bool[Level2DragonCount];
         for (int i = 0; i < Level2DragonCount; i++)
         {
             EnemyFollow dragon = dragons[i];
-            dragon.transform.localScale *= DragonScale;
+            originalPositions[i] = dragon.transform.position;
+            originalActive[i] = dragon.gameObject.activeSelf;
+            dragon.gameObject.SetActive(true);
             NavMeshAgent agent = dragon.GetComponent<NavMeshAgent>();
             Vector3 point = spawnPoints[i];
-            dragon.UseLevel2Animations();
 
             if (agent != null && agent.enabled)
             {
-                if (agent.Warp(point) && agent.isOnNavMesh)
-                    agent.isStopped = false;
-                else
+                if (!agent.Warp(point) || !agent.isOnNavMesh)
+                {
                     Debug.LogError($"No se pudo colocar {dragon.name} sobre el NavMesh.", dragon);
+                    RestoreDragons(dragons, originalPositions, originalActive, i + 1);
+                    return false;
+                }
             }
             else
             {
                 dragon.transform.position = point;
             }
 
+        }
+
+        if (!portalManager.TryStartLevel2Challenge(
+                dragons.GetRange(0, Level2DragonCount).ToArray(), level2Platforms.transform, player))
+        {
+            RestoreDragons(dragons, originalPositions, originalActive, Level2DragonCount);
+            return false;
+        }
+
+        for (int i = 0; i < dragons.Count; i++)
+        {
+            EnemyFollow dragon = dragons[i];
+            if (i >= Level2DragonCount)
+            {
+                dragon.gameObject.SetActive(false);
+                continue;
+            }
+            dragon.transform.localScale *= DragonScale;
+            dragon.UseLevel2Animations();
             dragon.transform.rotation =
                 Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
 
@@ -98,9 +118,20 @@ public class PortalTrigger : MonoBehaviour
         }
 
         level2DragonsSpawned = true;
-        portalManager.StartLevel2Challenge(
-            dragons.GetRange(0, Level2DragonCount).ToArray(), level2Platforms.transform, player);
         Debug.Log("10 dragones del nivel 2 asignados a 10 puntos separados de Platform2.");
+        return true;
+    }
+
+    private static void RestoreDragons(List<EnemyFollow> dragons, Vector3[] positions, bool[] active, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            EnemyFollow dragon = dragons[i];
+            NavMeshAgent agent = dragon.GetComponent<NavMeshAgent>();
+            if (agent == null || !agent.enabled || !agent.Warp(positions[i]))
+                dragon.transform.position = positions[i];
+            dragon.gameObject.SetActive(active[i]);
+        }
     }
 
     private static List<Vector3> BuildSpawnPoints(List<EnemyFollow> dragons, Collider[] platforms)

@@ -154,13 +154,17 @@ public class PlayerDeathAndContactDamage : MonoBehaviour
         if (thirdPersonController == null || hit.normal.y < 0.5f)
             return;
 
-        PlatformMovementX platform =
-            hit.collider.GetComponentInParent<PlatformMovementX>();
+        // Las rocas del cruce usan componentes distintos según el eje.
+        Behaviour movement = hit.collider.GetComponentInParent<PlatformMovementX>();
+        if (movement == null)
+            movement = hit.collider.GetComponentInParent<PlatformMovementZ>();
+        if (movement == null)
+            movement = hit.collider.GetComponentInParent<PlatformMovement>();
 
-        thirdPersonController.SetMovingPlatform(
-            platform != null ? platform.transform : null,
-            platform != null && platform.UsesConfiguredRoute
-        );
+        Transform platform = movement != null && movement.isActiveAndEnabled
+            ? movement.transform
+            : null;
+        thirdPersonController.SetMovingPlatform(platform, platform != null);
     }
 
     private static bool HasEnemyTag(Transform candidate)
@@ -229,6 +233,7 @@ public class PlayerDeathAndContactDamage : MonoBehaviour
             yield break;
         }
 
+        PlayerController.ResetScore();
         playReviveAfterReload = true;
         int sceneIndex =
             SceneManager.GetActiveScene().buildIndex;

@@ -13,9 +13,9 @@ public sealed class Level2Challenge : MonoBehaviour
     private bool finished;
     private float previousTimeScale;
 
-    public void Initialize(EnemyFollow[] spawnedDragons, GameObject target, GameObject chestPrefab,
-        GameObject ferryPrefab, GameObject torch, GameObject ruins, GameObject gold,
-        GameObject coin, GameObject bones, GameObject pedestal)
+    public bool Initialize(EnemyFollow[] spawnedDragons, GameObject target, GameObject chestPrefab,
+        GameObject torch, GameObject ruins, GameObject gold,
+        GameObject coin, GameObject bones)
     {
         dragons = spawnedDragons;
         player = target;
@@ -43,12 +43,12 @@ public sealed class Level2Challenge : MonoBehaviour
         }
         islands.Sort((a, b) => a.bounds.center.z.CompareTo(b.bounds.center.z));
 
-        if (islands.Count != 3 || chestPrefab == null || ferryPrefab == null ||
+        if (islands.Count != 3 || chestPrefab == null ||
             !TryGround(islands[1], islands[1].bounds.center, out Vector3 rewardPosition))
         {
             Debug.LogError("Nivel 2: faltan las tres islas navegables o el cofre final.", this);
             enabled = false;
-            return;
+            return false;
         }
 
         chest = Instantiate(chestPrefab, rewardPosition, Quaternion.identity, transform);
@@ -60,64 +60,12 @@ public sealed class Level2Challenge : MonoBehaviour
         {
             Collider island = islands[i];
             DecorateIsland(island, torch, ruins, gold, coin);
-            DecorateLandmarks(island, torch, ruins, gold, bones, pedestal, i == 1);
+            DecorateLandmarks(island, torch, ruins, gold, bones, i == 1);
         }
-
-        for (int i = 0; i < islands.Count - 1; i++)
-        {
-            Vector3 departure = FindDock(islands[i], islands[i + 1].bounds.center);
-            Vector3 arrival = FindDock(islands[i + 1], islands[i].bounds.center);
-            CreateFerry(ferryPrefab, departure, arrival);
-        }
-
+        return true;
     }
 
 
-    private void CreateFerry(GameObject prefab, Vector3 departure, Vector3 arrival)
-    {
-        GameObject deck = Instantiate(prefab, departure, Quaternion.identity, transform);
-        deck.name = "Plataforma móvil del nivel 2";
-        Collider ground = deck.GetComponentInChildren<MeshCollider>();
-        if (ground == null)
-        {
-            Debug.LogError("El asset de la plataforma móvil no tiene MeshCollider.", deck);
-            return;
-        }
-        Vector3 size = ground.bounds.size;
-        deck.transform.localScale = Vector3.Scale(deck.transform.localScale,
-            new Vector3(16f / size.x, 1f, 16f / size.z));
-        Physics.SyncTransforms();
-        Bounds visualBounds = ground.bounds;
-        // La malla rocosa se conserva como visual. El jugador pisa una superficie plana.
-        ground.enabled = false;
-        GameObject walkableDeck = new GameObject("Superficie caminable");
-        walkableDeck.transform.SetParent(transform);
-        walkableDeck.transform.position = new Vector3(
-            visualBounds.center.x, visualBounds.max.y - 0.25f, visualBounds.center.z);
-        deck.transform.SetParent(walkableDeck.transform, true);
-        var floor = walkableDeck.AddComponent<BoxCollider>();
-        floor.size = new Vector3(visualBounds.size.x, 0.5f, visualBounds.size.z);
-
-        Vector3 offset = walkableDeck.transform.position - departure;
-        offset.y = -0.1f;
-        var movement = walkableDeck.AddComponent<PlatformMovementX>();
-        movement.speed = 8f;
-        movement.waitTime = 5f;
-        movement.ConfigureRoute(departure + offset, arrival + offset);
-    }
-
-    private static Vector3 FindDock(Collider ground, Vector3 otherIsland)
-    {
-        Vector3 center = ground.bounds.center;
-        Vector3 direction = Vector3.ProjectOnPlane(otherIsland - center, Vector3.up).normalized;
-        TryGround(ground, center, out Vector3 dock);
-        for (float distance = 2f; distance <= ground.bounds.extents.magnitude; distance += 2f)
-        {
-            if (TryGround(ground, center + direction * distance, out Vector3 point))
-                dock = point;
-        }
-        return dock;
-    }
 
     private static bool TryGround(Collider ground, Vector3 point, out Vector3 position)
     {
@@ -167,7 +115,7 @@ public sealed class Level2Challenge : MonoBehaviour
     }
 
     private void DecorateLandmarks(Collider island, GameObject torch, GameObject ruins,
-        GameObject gold, GameObject bones, GameObject pedestal, bool central)
+        GameObject gold, GameObject bones, bool central)
     {
         Bounds bounds = island.bounds;
         for (int side = -1; side <= 1; side += 2)
@@ -175,7 +123,8 @@ public sealed class Level2Challenge : MonoBehaviour
             Vector3 flank = Vector3.right * (side * bounds.extents.x * 0.4f);
             Vector3 forward = Vector3.forward * (bounds.extents.z * 0.38f);
             Vector3 landmark = bounds.center + flank - forward;
-            PlaceProp(central ? pedestal : ruins, island, landmark, 2.3f, side * 35f);
+            if (!central)
+                PlaceProp(ruins, island, landmark, 2.3f, side * 35f);
             PlaceProp(torch, island, landmark + forward * 0.35f, 3.5f, side * 90f);
             PlaceProp(central ? gold : bones, island, bounds.center + flank + forward * 0.5f, 3f, side * 55f);
             PlaceProp(bones, island, bounds.center + flank * 1.35f - forward * 0.5f, 2f, side * 110f);

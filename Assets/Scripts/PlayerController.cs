@@ -275,7 +275,9 @@ private IEnumerator StopShootParticles()
             
         }
         
-        if (other.gameObject.CompareTag("CollectablePillar"))
+        // Las gemas colocadas comparten tag con los coleccionables del suelo.
+        if (other.gameObject.CompareTag("CollectablePillar") &&
+            other.GetComponentInParent<GemPillar>() == null)
         {
           pillarGemCount++;
 
