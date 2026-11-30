@@ -61,7 +61,11 @@ public class PlayerController : MonoBehaviour
         totalScore += points;
         if (totalScore>=400)
         {
-            keyDoor.SetActive(true);
+            if (keyDoor != null)
+            {
+            keyDoor.SetActive(true);  
+            }
+            
         }
         UpdateScoreDisplay();
     }
