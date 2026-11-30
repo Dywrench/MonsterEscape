@@ -231,16 +231,23 @@ public void RegisterDestroyedObject(string objectTag)
     }
     else if (objectTag == "vase")
     {
+        
         vaseCounter++;
         if (textVaseCounter != null)
             textVaseCounter.text = "Jarrones Destruidos: " + vaseCounter;
-
+            audioCollected[2].Play();
         if (vaseCounter >= 5 && door1 != null){
             Destroy(door1);
             door1 = null;
         }
+       
     }
-
+    else if (objectTag == "rock")
+         {
+        if (audioCollected != null && audioCollected.Length > 3)
+            audioCollected[3].Play();
+         }
+         
     PlayerController playerController =
         Player != null ? Player.GetComponent<PlayerController>() : null;
 

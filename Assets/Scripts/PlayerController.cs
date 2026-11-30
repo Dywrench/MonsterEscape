@@ -5,6 +5,7 @@ using UnityEngine.InputSystem;
 using Ilumisoft.HealthSystem;
 public class PlayerController : MonoBehaviour
 {
+    private AudioSource[] audioCollected;
     private const float HealingDuration = 3f;
     private const float HealingCooldown = 10f;
     // Gemas especiales para los pilares
@@ -41,6 +42,7 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private ParticleSystem shootParticles;
     void Start()
     {
+        audioCollected = GetComponents<AudioSource>();
         //se obtiene el componente de la esfera
         //rb = GetComponent<Rigidbody>();
         //se obtiene el componente del sistema de particulas
@@ -260,11 +262,13 @@ private IEnumerator StopShootParticles()
             particles.position = position; // se asigna la posicion del objeto recolectable a la posicion del sistema de particulas
             particlesSystem = particles.GetComponent<ParticleSystem>(); // se obtiene el componente del sistema de particulas
             particlesSystem.Play(); // se activa el sistema de particulas
+            audioCollected[3].Play();
             counter++; // incrementa el contador de objetos recolectados
             AddPoints(15);
             // desactiva el objeto recolectable (lo oculta de la escena)  
             other.gameObject.SetActive(false);
             StartCoroutine(StopParticles(particlesSystem)); 
+            
         }
         
         if (other.gameObject.CompareTag("CollectablePillar"))
@@ -278,8 +282,8 @@ private IEnumerator StopShootParticles()
          }
 
           Debug.Log("Gemas especiales recolectadas: " + pillarGemCount + "/" + RequiredPillarGems);
-
-            other.gameObject.SetActive(false);
+          audioCollected[3].Play();
+          other.gameObject.SetActive(false);
         }
         else // el objeto no es recolectable
         {
