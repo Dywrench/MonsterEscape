@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Ilumisoft.HealthSystem;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -10,6 +11,8 @@ public sealed class Level2Challenge : MonoBehaviour
     private GameObject chest;
     private ShootController shooting;
     private PlayerController scoring;
+    private Health playerHealth;
+    private PlayerDeathAndContactDamage checkpoint;
     private bool finished;
     private float previousTimeScale;
 
@@ -20,6 +23,8 @@ public sealed class Level2Challenge : MonoBehaviour
         dragons = spawnedDragons;
         player = target;
         scoring = player.GetComponent<PlayerController>();
+        playerHealth = player.GetComponent<Health>();
+        checkpoint = player.GetComponent<PlayerDeathAndContactDamage>();
         shooting = player.GetComponentInChildren<ShootController>();
         if (shooting == null)
             shooting = FindFirstObjectByType<ShootController>();
@@ -41,10 +46,14 @@ public sealed class Level2Challenge : MonoBehaviour
             if (ground != null)
                 islands.Add(ground);
         }
+        // Los puentes también tienen colliders, pero las tres islas son las superficies mayores.
+        islands.Sort((a, b) => Footprint(b).CompareTo(Footprint(a)));
+        if (islands.Count > 3)
+            islands.RemoveRange(3, islands.Count - 3);
         islands.Sort((a, b) => a.bounds.center.z.CompareTo(b.bounds.center.z));
 
-        if (islands.Count != 3 || chestPrefab == null ||
-            !TryGround(islands[1], islands[1].bounds.center, out Vector3 rewardPosition))
+        if (islands.Count < 3 || chestPrefab == null ||
+            !TryRewardPosition(islands[1], out Vector3 rewardPosition))
         {
             Debug.LogError("Nivel 2: faltan las tres islas navegables o el cofre final.", this);
             enabled = false;
@@ -66,6 +75,31 @@ public sealed class Level2Challenge : MonoBehaviour
     }
 
 
+
+    private static float Footprint(Collider ground)
+    {
+        Vector3 size = ground.bounds.size;
+        return size.x * size.z;
+    }
+
+    private static bool TryRewardPosition(Collider island, out Vector3 position)
+    {
+        Bounds bounds = island.bounds;
+        if (TryGround(island, bounds.center, out position))
+            return true;
+
+        // El centro del rectángulo de una isla irregular puede quedar fuera de su malla.
+        for (int x = -1; x <= 1; x++)
+        for (int z = -1; z <= 1; z++)
+        {
+            if (x == 0 && z == 0)
+                continue;
+            Vector3 offset = new Vector3(bounds.extents.x * x, 0f, bounds.extents.z * z) * 0.4f;
+            if (TryGround(island, bounds.center + offset, out position))
+                return true;
+        }
+        return false;
+    }
 
     private static bool TryGround(Collider ground, Vector3 point, out Vector3 position)
     {
@@ -133,7 +167,9 @@ public sealed class Level2Challenge : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (finished || player == null)
+        if (finished || player == null ||
+            (checkpoint != null && !checkpoint.IsInLevel2) ||
+            (playerHealth != null && !playerHealth.IsAlive))
             return;
 
         for (int i = coins.Count - 1; i >= 0; i--)
@@ -143,7 +179,7 @@ public sealed class Level2Challenge : MonoBehaviour
             Vector3 pickupPosition = player.transform.position + Vector3.up;
             if ((pickupPosition - coin.position).sqrMagnitude <= 4f)
             {
-                scoring?.AddPoints(5);
+                scoring?.CollectScoringPickup(coin.position, 10);
                 Destroy(coin.gameObject);
                 coins.RemoveAt(i);
             }
@@ -175,7 +211,7 @@ public sealed class Level2Challenge : MonoBehaviour
             SceneManager.LoadScene(scene.name);
     }
 
-    private int RemainingDragons()
+    public int RemainingDragons()
     {
         int remaining = 0;
         foreach (EnemyFollow dragon in dragons)

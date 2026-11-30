@@ -30,6 +30,7 @@ public class PlayerDeathAndContactDamage : MonoBehaviour
     private float nextDamageTime;
     private bool isEliminated;
     private PortalManager level2Checkpoint;
+    public bool IsInLevel2 => level2Checkpoint != null;
 
     public void SetLevel2Checkpoint(PortalManager checkpoint) => level2Checkpoint = checkpoint;
 
@@ -54,6 +55,20 @@ public class PlayerDeathAndContactDamage : MonoBehaviour
 
     private void Start()
     {
+        if (health != null && healthText != null && TryGetComponent(out PlayerController playerController))
+        {
+            Canvas canvas = healthText.GetComponentInParent<Canvas>();
+            ShootController shooting = GetComponentInChildren<ShootController>();
+            if (shooting == null)
+                shooting = FindFirstObjectByType<ShootController>();
+            if (canvas != null && shooting != null)
+            {
+                if (!canvas.TryGetComponent(out MedievalHud hud))
+                    hud = canvas.gameObject.AddComponent<MedievalHud>();
+                hud.Initialize(health, playerController, shooting, healthText);
+            }
+        }
+
         // Solo reproducir Revive después de morir y reiniciar.
         if (playReviveAfterReload)
         {

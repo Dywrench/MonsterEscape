@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Ilumisoft.HealthSystem;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -19,6 +20,11 @@ public class PortalTrigger : MonoBehaviour
 
     public void EnterPortal(GameObject player)
     {
+        if (player == null ||
+            (player.TryGetComponent(out Health health) && !health.IsAlive) ||
+            (player.TryGetComponent(out PlayerDeathAndContactDamage checkpoint) && checkpoint.IsInLevel2))
+            return;
+
         if (portalManager == null)
             portalManager = FindFirstObjectByType<PortalManager>();
         if (portalManager == null || !portalManager.CanEnterLevel2)
@@ -109,7 +115,6 @@ public class PortalTrigger : MonoBehaviour
                 continue;
             }
             dragon.transform.localScale *= DragonScale;
-            dragon.UseLevel2Animations();
             dragon.transform.rotation =
                 Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
 

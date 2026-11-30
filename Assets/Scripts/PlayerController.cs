@@ -11,7 +11,10 @@ public class PlayerController : MonoBehaviour
     // Gemas especiales para los pilares
     // Gemas especiales para los pilares
     private int pillarGemCount = 0;
-    private const int RequiredPillarGems = 6;
+    public const int RequiredPillarGems = 6;
+    public const int DoorScoreRequired = 400;
+    public int AvailableRedGems => pillarGemCount;
+    public int RedGemsCollected { get; private set; }
     private bool pillarsUnlocked = false;
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     private InputSystem_Actions controls;
@@ -20,10 +23,12 @@ public class PlayerController : MonoBehaviour
     private Vector2 moveInput;
     public Transform particles;
     private ParticleSystem particlesSystem;
-    private Vector3 position;
-    private int counter;
+    private Coroutine pickupParticlesStop;
     private static int totalScore;
     public int TotalScore => totalScore;
+    public bool IsHealing => isHealing;
+    public float HealingSecondsRemaining => Mathf.Max(0f, nextHealTime - Time.time);
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     public static void ResetScore() => totalScore = 0;
     public GameObject keyDoor;
     // variable para mostrar el contador en la UI
@@ -46,9 +51,8 @@ public class PlayerController : MonoBehaviour
         //se obtiene el componente de la esfera
         //rb = GetComponent<Rigidbody>();
         //se obtiene el componente del sistema de particulas
-        particlesSystem = particles.GetComponent<ParticleSystem>();
-        //este metodo permite detener la emision de particulas al inicio del juego
-        particlesSystem.Stop();
+        if (particles != null && particles.TryGetComponent(out particlesSystem))
+            particlesSystem.Stop();
         // se inicializa el texto del contador en la UI
         healingEffect.SetActive(false);
         healingParticles.SetActive(false);
@@ -59,11 +63,13 @@ public class PlayerController : MonoBehaviour
     public void AddPoints(int points)
     {
         totalScore += points;
-        if (totalScore>=400)
+        if (totalScore >= DoorScoreRequired)
         {
             if (keyDoor != null)
             {
-            keyDoor.SetActive(true);  
+                var door = keyDoor.GetComponentInChildren<AN_DoorScript>(true);
+                if (door != null)
+                    door.Locked = false;
             }
             
         }
@@ -125,10 +131,27 @@ public class PlayerController : MonoBehaviour
         if (controls != null) controls.Disable();
     }
 
-public IEnumerator StopParticles(ParticleSystem particleSystem)
+    public void CollectScoringPickup(Vector3 position, int points)
     {
-        yield return new WaitForSeconds(1f); // espera 1 segundo antes de detener el sistema de particulas
+        if (particlesSystem != null)
+        {
+            particlesSystem.transform.position = position;
+            particlesSystem.Play();
+            if (pickupParticlesStop != null)
+                StopCoroutine(pickupParticlesStop);
+            pickupParticlesStop = StartCoroutine(StopPickupParticles());
+        }
+
+        if (audioCollected != null && audioCollected.Length > 3)
+            audioCollected[3].Play();
+        AddPoints(points);
+    }
+
+    private IEnumerator StopPickupParticles()
+    {
+        yield return new WaitForSeconds(1f);
         particlesSystem.Stop();
+        pickupParticlesStop = null;
     }
     public IEnumerator StopDestroyParticles(GameObject particleObject)
 {
@@ -259,27 +282,18 @@ private IEnumerator StopShootParticles()
             return;
         }
 
-        if (other.gameObject.CompareTag("Collectable"))
+        if (other.gameObject.activeInHierarchy && other.CompareTag("Collectable"))
         {
-            // obtiene la posicion del objeto recolectable
-            position = other.gameObject.transform.position; 
-            particles.position = position; // se asigna la posicion del objeto recolectable a la posicion del sistema de particulas
-            particlesSystem = particles.GetComponent<ParticleSystem>(); // se obtiene el componente del sistema de particulas
-            particlesSystem.Play(); // se activa el sistema de particulas
-            audioCollected[3].Play();
-            counter++; // incrementa el contador de objetos recolectados
-            AddPoints(15);
-            // desactiva el objeto recolectable (lo oculta de la escena)  
             other.gameObject.SetActive(false);
-            StartCoroutine(StopParticles(particlesSystem)); 
-            
+            CollectScoringPickup(other.transform.position, 15);
         }
         
         // Las gemas colocadas comparten tag con los coleccionables del suelo.
-        if (other.gameObject.CompareTag("CollectablePillar") &&
+        if (other.gameObject.activeInHierarchy && other.CompareTag("CollectablePillar") &&
             other.GetComponentInParent<GemPillar>() == null)
         {
           pillarGemCount++;
+          RedGemsCollected++;
 
           if (pillarGemCount >= RequiredPillarGems)
           {
@@ -311,12 +325,12 @@ private IEnumerator StopShootParticles()
 
      public bool HasPillarGems()
     {
-    return pillarsUnlocked;
+    return pillarsUnlocked && pillarGemCount > 0;
     }
 
     public bool ConsumePillarGem()
     {
-    if (!pillarsUnlocked || pillarGemCount <= 0)
+    if (!HasPillarGems())
         return false;
 
      pillarGemCount--;

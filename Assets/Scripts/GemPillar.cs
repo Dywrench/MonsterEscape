@@ -27,20 +27,15 @@ public class GemPillar : MonoBehaviour
         if (playerController == null)
             return;
 
-        if (!playerController.HasPillarGems())
-            return;
-
         if (Input.GetKeyDown(KeyCode.Q))
-        {
-            if (playerController.ConsumePillarGem())
-            {
-                PlaceGem();
-            }
-        }
+            TryPlaceGem(playerController);
     }
 
-    private void PlaceGem()
+    private void TryPlaceGem(PlayerController playerController)
     {
+        if (activated || !playerController.ConsumePillarGem())
+            return;
+
         activated = true;
 
         if (gemVisual != null)

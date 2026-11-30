@@ -1,5 +1,6 @@
 using UnityEngine;
 using TMPro;
+using Ilumisoft.HealthSystem;
 using System.Collections;
 
 public class PortalManager : MonoBehaviour
@@ -8,6 +9,7 @@ public class PortalManager : MonoBehaviour
     public GameObject portal;
     public Transform spawnNivel2;
     public TextMeshProUGUI levelMessage;
+    [SerializeField] private AudioClip teleportSound;
     [SerializeField] private GameObject level2Chest;
     [SerializeField] private GameObject level2Torch;
     [SerializeField] private GameObject level2Ruins;
@@ -31,6 +33,17 @@ public class PortalManager : MonoBehaviour
 
     private bool portalActivated = false;
     private bool teleporting = false;
+    private AudioSource teleportAudio;
+
+    private void Awake()
+    {
+        if (teleportSound == null)
+            return;
+
+        teleportAudio = gameObject.AddComponent<AudioSource>();
+        teleportAudio.playOnAwake = false;
+        teleportAudio.spatialBlend = 0f;
+    }
 
     private void Start()
     {
@@ -41,7 +54,7 @@ public class PortalManager : MonoBehaviour
 
     private void Update()
     {
-        if (portalActivated)
+        if (portalActivated || portal == null || pillars == null || pillars.Length == 0)
             return;
 
         foreach (GemPillar pillar in pillars)
@@ -63,7 +76,7 @@ public class PortalManager : MonoBehaviour
 
     public void TeleportPlayer(GameObject player)
     {
-        if (!portalActivated || teleporting)
+        if (!CanEnterLevel2 || player == null)
             return;
 
         StartCoroutine(TeleportCoroutine(player));
@@ -81,10 +94,15 @@ public class PortalManager : MonoBehaviour
 
         yield return new WaitForSeconds(2f);
 
-        MoveToLevel2Spawn(player);
-        player.GetComponent<PlayerDeathAndContactDamage>()?.SetLevel2Checkpoint(this);
-
-        Debug.Log($"Jugador trasladado al nivel 2: {player.transform.position}", player);
+        if (player != null && spawnNivel2 != null &&
+            (!player.TryGetComponent(out Health health) || health.IsAlive))
+        {
+            MoveToLevel2Spawn(player);
+            if (teleportAudio != null)
+                teleportAudio.PlayOneShot(teleportSound);
+            player.GetComponent<PlayerDeathAndContactDamage>()?.SetLevel2Checkpoint(this);
+            Debug.Log($"Jugador trasladado al nivel 2: {player.transform.position}", player);
+        }
 
         if (levelMessage != null)
             levelMessage.gameObject.SetActive(false);

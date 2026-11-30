@@ -16,6 +16,8 @@ public class ObjectResistance : MonoBehaviour
     private int resistance;
     private int currentHits;
     private bool isDestroyed;
+    private Renderer[] dragonRenderers;
+    private Transform dragonRoot;
 
     private Animator objectAnimator;
     private NavMeshAgent agent;
@@ -40,6 +42,9 @@ public class ObjectResistance : MonoBehaviour
         if (isDestroyed)
             return;
 
+        if (currentHits == 0 && objectTag == "vase")
+            resistance = Random.Range(2, 4);
+
         currentHits++;
 
         if (currentHits >= resistance)
@@ -50,6 +55,54 @@ public class ObjectResistance : MonoBehaviour
                 DestroyObject(objectTag, shootController)
             );
         }
+    }
+
+    public void ShowDragonHealth(Transform root)
+    {
+        dragonRoot = root;
+        dragonRenderers = root.GetComponentsInChildren<Renderer>();
+    }
+
+    private void OnGUI()
+    {
+        if (dragonRoot == null || dragonRenderers == null || isDestroyed || Event.current.type != EventType.Repaint ||
+            Time.timeScale <= 0f)
+            return;
+
+        Camera camera = Camera.main;
+        if (camera == null)
+            return;
+
+        float top = dragonRoot.position.y;
+        foreach (Renderer renderer in dragonRenderers)
+        {
+            if (renderer != null && renderer.enabled && !(renderer is ParticleSystemRenderer))
+                top = Mathf.Max(top, renderer.bounds.max.y);
+        }
+
+        Vector3 position = dragonRoot.position;
+        position.y = top + 0.35f;
+        Vector3 screen = camera.WorldToScreenPoint(position);
+        if (screen.z <= 0f || !camera.pixelRect.Contains(new Vector2(screen.x, screen.y)))
+            return;
+
+        if (Physics.Linecast(camera.transform.position, position, out RaycastHit cover,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
+            !cover.transform.IsChildOf(dragonRoot) && !cover.transform.CompareTag("Player"))
+            return;
+
+        float width = Mathf.Clamp(46f * Screen.height / 720f, 28f, 62f);
+        float x = screen.x - width * 0.5f;
+        float y = Screen.height - screen.y;
+        float remaining = Mathf.Clamp01((resistance - currentHits) / (float)resistance);
+        Color previous = GUI.color;
+        GUI.color = new Color32(218, 176, 94, 240);
+        GUI.DrawTexture(new Rect(x, y, width, 6f), Texture2D.whiteTexture);
+        GUI.color = new Color32(42, 18, 19, 255);
+        GUI.DrawTexture(new Rect(x + 1f, y + 1f, width - 2f, 4f), Texture2D.whiteTexture);
+        GUI.color = new Color32(168, 42, 46, 255);
+        GUI.DrawTexture(new Rect(x + 1f, y + 1f, (width - 2f) * remaining, 4f), Texture2D.whiteTexture);
+        GUI.color = previous;
     }
 
     IEnumerator DestroyObject(
@@ -64,6 +117,8 @@ public class ObjectResistance : MonoBehaviour
 
             if (enemyFollow != null)
                 enemyFollow.StopFollowing();
+
+            shootController?.PlayDragonDeathSound(transform.position);
 
             // Comprobar el Animator.
             if (objectAnimator == null)

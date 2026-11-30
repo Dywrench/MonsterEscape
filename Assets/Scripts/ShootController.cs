@@ -2,12 +2,19 @@ using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
+using Ilumisoft.HealthSystem;
 public class ShootController : MonoBehaviour
 {
     private AudioSource[] audioCollected;
+    private Health playerHealth;
+    [SerializeField] private AudioClip dragonDeathSound;
     public TextMeshProUGUI textCounter;
     public TextMeshProUGUI textVaseCounter;
     private int vaseCounter; 
+    public int VasesDestroyed => vaseCounter;
+    public const int VasesRequiredForDoor = 5;
+    private const int Level1DragonPoints = 25;
+    private const int Level1VasePoints = 10;
     private int counter;
     public int DragonsDestroyed => counter;
     public int ObstaclesDestroyed { get; private set; }
@@ -27,6 +34,10 @@ public class ShootController : MonoBehaviour
 
     private InputSystem_Actions controls; // Variable para manejar los controles de entrada
     [SerializeField] private Transform LeftHandShootPoint;
+    [Header("Aim Assist")]
+    [SerializeField] private bool aimAssistEnabled = true;
+    [SerializeField, Range(0f, 20f)] private float aimAssistAngle = 8f;
+    [SerializeField, Min(0f)] private float aimAssistDistance = 15f;
     [SerializeField] private int wavePoints = 20;
     [SerializeField] private float waveAmplitude = 0.08f;
     [SerializeField] private float waveFrequency = 5f;
@@ -35,6 +46,7 @@ public class ShootController : MonoBehaviour
     void Awake() // Se llama cuando el script se inicializa
     {
         audioCollected = GetComponents<AudioSource>();
+        playerHealth = Player != null ? Player.GetComponent<Health>() : GetComponentInParent<Health>();
         shootableMask = LayerMask.GetMask("Shootable"); // Se obtiene la máscara de capa para los objetos disparables
         gunLine = GetComponent<LineRenderer>(); // Se obtiene el componente LineRenderer del objeto
         gunLight = GetComponent<Light>(); // Se obtiene el componente Light del objeto
@@ -67,7 +79,11 @@ public class ShootController : MonoBehaviour
             DisableEffects();
         }
 
-        if (controls.Player.Attack.WasPressedThisFrame()) // Se verifica si se ha presionado el botón de ataque en este frame
+        if (playerHealth != null && !playerHealth.IsAlive)
+            return;
+
+        if (controls.Player.Attack.WasPressedThisFrame() ||
+            UnityEngine.InputSystem.Keyboard.current?.leftCtrlKey.wasPressedThisFrame == true)
         {
             Shoot();
             
@@ -130,7 +146,7 @@ public class ShootController : MonoBehaviour
     if (aimCamera != null)
     {
         Ray aimRay = aimCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
-        Vector3 aimPoint = Physics.Raycast(aimRay, out RaycastHit aimHit, range, shootableMask)
+        Vector3 aimPoint = TryFirstHit(aimRay, range, out RaycastHit aimHit)
             ? aimHit.point
             : aimRay.GetPoint(range);
         Vector3 fromHand = aimPoint - location;
@@ -141,62 +157,105 @@ public class ShootController : MonoBehaviour
         }
     }
 
-    if (Physics.Raycast(shootRay, out shootHit, shotDistance, shootableMask))
-    {
-        DrawMagicBeam(location, shootHit.point);
+    if (aimAssistEnabled)
+        AssistShot(ref shotDistance);
 
-        // Verificar si el objeto es un dragón o un jarrón
-        if (shootHit.collider.CompareTag("Enemy") ||
-            shootHit.collider.CompareTag("vase") ||
-            shootHit.collider.CompareTag("rock"))
-        {
-            ObjectResistance objectResistance =
-                shootHit.collider.GetComponent<ObjectResistance>();
+    bool hit = TryFirstHit(shootRay, shotDistance, out shootHit);
+    DrawMagicBeam(location, hit ? shootHit.point : shootRay.GetPoint(shotDistance));
+    if (!hit || (shootableMask & (1 << shootHit.collider.gameObject.layer)) == 0)
+        return;
 
-            if (objectResistance == null)
-            {
-                objectResistance =
-                    shootHit.collider.GetComponentInParent<ObjectResistance>();
-            }
+    Transform target = FindDamageTarget(shootHit.collider, out string targetTag);
+    ObjectResistance resistance = shootHit.collider.GetComponentInParent<ObjectResistance>();
+    if (resistance == null && (targetTag == "Enemy" || targetTag == "vase"))
+        resistance = target.gameObject.AddComponent<ObjectResistance>();
 
-            if (objectResistance == null && shootHit.collider.CompareTag("Enemy"))
-            {
-                Transform enemyRoot = shootHit.collider.transform;
-                for (Transform parent = enemyRoot.parent;
-                     parent != null;
-                     parent = parent.parent)
-                {
-                    if (parent.CompareTag("Enemy"))
-                    {
-                        enemyRoot = parent;
-                    }
-                }
-
-                objectResistance =
-                    enemyRoot.gameObject.AddComponent<ObjectResistance>();
-            }
-
-            if (objectResistance != null)
-            {
-                objectResistance.ReceiveHit(shootHit.collider.tag, this);
-            }
-            else
-            {
-                StartCoroutine(DestroyObjectWithDelay(shootHit.collider.gameObject, shootHit.collider.tag));
-            }
-        }
-        else
-        {
-            StartCoroutine(DestroyObjectWithDelay(shootHit.collider.gameObject, shootHit.collider.tag));
-        }
-    }
+    if (resistance != null)
+        resistance.ReceiveHit(targetTag, this);
     else
+        StartCoroutine(DestroyObjectWithDelay(target.gameObject, targetTag));
+}
+
+    private Transform FindDamageTarget(Collider collider, out string targetTag)
     {
-        DrawMagicBeam(
-            location,
-            shootRay.GetPoint(shotDistance)
-        );
+        Transform target = collider.transform;
+        targetTag = collider.tag;
+        for (Transform current = collider.transform; current != null; current = current.parent)
+        {
+            if (!current.CompareTag("Enemy") && !current.CompareTag("vase") && !current.CompareTag("rock"))
+                continue;
+            target = current;
+            targetTag = current.tag;
+        }
+        return target;
     }
+
+    private bool TryFirstHit(Ray ray, float distance, out RaycastHit closest)
+    {
+        closest = default;
+        float nearest = float.PositiveInfinity;
+        Transform owner = Player != null ? Player.transform : transform.root;
+        foreach (RaycastHit hit in Physics.RaycastAll(ray, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide))
+        {
+            Collider collider = hit.collider;
+            bool shootable = (shootableMask & (1 << collider.gameObject.layer)) != 0;
+            if (collider.transform.IsChildOf(owner) || (collider.isTrigger && !shootable) || hit.distance >= nearest)
+                continue;
+            closest = hit;
+            nearest = hit.distance;
+        }
+        return closest.collider != null;
+    }
+
+    private void AssistShot(ref float shotDistance)
+    {
+        float limit = Mathf.Min(range, aimAssistDistance);
+        if (limit <= 0f || aimAssistAngle <= 0f)
+            return;
+
+        if (TryFirstHit(shootRay, shotDistance, out RaycastHit direct) &&
+            (shootableMask & (1 << direct.collider.gameObject.layer)) != 0)
+            return;
+
+        float bestAngle = aimAssistAngle;
+        float bestDistance = float.PositiveInfinity;
+        Vector3 bestDirection = shootRay.direction;
+        foreach (Collider candidate in Physics.OverlapSphere(shootRay.origin, limit, shootableMask, QueryTriggerInteraction.Collide))
+        {
+            Transform target = FindDamageTarget(candidate, out string tag);
+            if (tag != "Enemy" && tag != "vase")
+                continue;
+
+            Vector3 toTarget = candidate.bounds.center - shootRay.origin;
+            float distance = toTarget.magnitude;
+            if (distance <= 0.001f || distance > limit)
+                continue;
+            float angle = Vector3.Angle(shootRay.direction, toTarget);
+            if (angle > bestAngle || (Mathf.Approximately(angle, bestAngle) && distance >= bestDistance))
+                continue;
+
+            Vector3 direction = toTarget / distance;
+            if (!TryFirstHit(new Ray(shootRay.origin, direction), distance + 0.02f, out RaycastHit hit) ||
+                (shootableMask & (1 << hit.collider.gameObject.layer)) == 0 ||
+                FindDamageTarget(hit.collider, out _) != target)
+                continue;
+
+            bestAngle = angle;
+            bestDistance = distance;
+            bestDirection = direction;
+        }
+
+        if (!float.IsPositiveInfinity(bestDistance))
+        {
+            shootRay.direction = bestDirection;
+            shotDistance = Mathf.Min(limit, bestDistance + 0.02f);
+        }
+    }
+
+public void PlayDragonDeathSound(Vector3 position)
+{
+    if (dragonDeathSound != null)
+        AudioSource.PlayClipAtPoint(dragonDeathSound, position, 0.85f);
 }
 
 public void PlayDestroyParticles(string objectTag, Vector3 position)
@@ -235,8 +294,9 @@ public void RegisterDestroyedObject(string objectTag)
         vaseCounter++;
         if (textVaseCounter != null)
             textVaseCounter.text = "Jarrones Destruidos: " + vaseCounter;
+        if (audioCollected != null && audioCollected.Length > 2)
             audioCollected[2].Play();
-        if (vaseCounter >= 5 && door1 != null){
+        if (vaseCounter >= VasesRequiredForDoor && door1 != null){
             Destroy(door1);
             door1 = null;
         }
@@ -253,13 +313,13 @@ public void RegisterDestroyedObject(string objectTag)
 
     if (playerController != null)
     {
+        bool inLevel2 = Player.TryGetComponent(out PlayerDeathAndContactDamage checkpoint) && checkpoint.IsInLevel2;
         if (objectTag == "Enemy")
-            playerController.AddPoints(20);
-        else if (
-            objectTag.Equals("vase", System.StringComparison.OrdinalIgnoreCase) ||
-            objectTag.Equals("rock", System.StringComparison.OrdinalIgnoreCase)
-        )
-            playerController.AddPoints(10);
+            playerController.AddPoints(inLevel2 ? 10 : Level1DragonPoints);
+        else if (objectTag == "vase")
+            playerController.AddPoints(inLevel2 ? 5 : Level1VasePoints);
+        else if (objectTag == "rock")
+            playerController.AddPoints(5);
     }
 }
 
@@ -272,11 +332,18 @@ public void CompleteObjectHit(GameObject obj, string objectTag)
 
     if (objectTag == "vase")
     {
-        MeshRenderer meshRenderer = obj.GetComponent<MeshRenderer>();
-        if (meshRenderer != null)
-            meshRenderer.enabled = false;
+        foreach (Transform child in obj.GetComponentsInChildren<Transform>(true))
+        {
+            if (child == obj.transform || !child.CompareTag("Collectable"))
+                continue;
 
-        foreach (Collider objectCollider in obj.GetComponents<Collider>())
+            child.SetParent(obj.transform.parent, true);
+            child.gameObject.SetActive(true);
+        }
+
+        foreach (Renderer renderer in obj.GetComponentsInChildren<Renderer>())
+            renderer.enabled = false;
+        foreach (Collider objectCollider in obj.GetComponentsInChildren<Collider>())
             objectCollider.enabled = false;
 
         return;
