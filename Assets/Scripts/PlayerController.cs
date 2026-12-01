@@ -87,11 +87,6 @@ public class PlayerController : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        if (controls.Player.Attack.WasPressedThisFrame())
-        {   
-            Animar();
-            PlayShootParticles();
-        }
         if (controls.Player.Heal.WasPressedThisFrame())
         {
             Curar();
@@ -114,7 +109,6 @@ public class PlayerController : MonoBehaviour
         if (controls != null) return;
 
         controls = new InputSystem_Actions();
-        controls.Player.Attack.ApplyBindingOverride("<Keyboard>/leftCtrl");
         controls.Player.Heal.ApplyBindingOverride("<Keyboard>/e");
         controls.Player.Move.performed += ctx => moveInput = ctx.ReadValue<Vector2>();
         controls.Player.Move.canceled += ctx => moveInput = Vector2.zero;
@@ -168,10 +162,11 @@ public class PlayerController : MonoBehaviour
         }
     }
 }
-    void Animar()
+    public void PlayAttackAnimation()
     {
-        
-        StartCoroutine(RestartAnimation());
+        StopCoroutine(nameof(RestartAnimation));
+        StartCoroutine(nameof(RestartAnimation));
+        PlayShootParticles();
     }
 
     void Curar()
@@ -180,14 +175,13 @@ public class PlayerController : MonoBehaviour
             StartCoroutine(RestartHealingAnimation());
     }
 
-        public IEnumerator RestartAnimation()
+    private IEnumerator RestartAnimation()
     {
         anim.SetBool("isSendingMagic", true);
-        yield return new WaitForSecondsRealtime(1.0f); // espera 1 segundo y medio antes de reiniciar la animacion
-        power.transform.position = transform.position;
-        power.SendMessage("Shoot");
-        anim.SetBool("isSendingMagic", false);  
+        yield return new WaitForSecondsRealtime(1f);
+        anim.SetBool("isSendingMagic", false);
     }
+
     public void PlayShootParticles()
     {
         if (shootParticles != null)

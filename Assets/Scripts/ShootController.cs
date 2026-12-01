@@ -32,6 +32,7 @@ public class ShootController : MonoBehaviour
     Light gunLight; // Componente Light para iluminar el disparo
     float effectsDisplayTime = 1.2f; // Tiempo que se muestran los efectos del disparo
 
+    private PlayerController playerController;
     private InputSystem_Actions controls; // Variable para manejar los controles de entrada
     [SerializeField] private Transform LeftHandShootPoint;
     [Header("Aim Assist")]
@@ -46,6 +47,7 @@ public class ShootController : MonoBehaviour
     void Awake() // Se llama cuando el script se inicializa
     {
         audioCollected = GetComponents<AudioSource>();
+        playerController = Player != null ? Player.GetComponent<PlayerController>() : GetComponentInParent<PlayerController>();
         playerHealth = Player != null ? Player.GetComponent<Health>() : GetComponentInParent<Health>();
         shootableMask = LayerMask.GetMask("Shootable"); // Se obtiene la máscara de capa para los objetos disparables
         gunLine = GetComponent<LineRenderer>(); // Se obtiene el componente LineRenderer del objeto
@@ -129,6 +131,7 @@ public class ShootController : MonoBehaviour
 {
     if (Time.time < nextShotTime) return;
     nextShotTime = Time.time + TimeBetweenShooting;
+    playerController?.PlayAttackAnimation();
 
     if (audioCollected != null && audioCollected.Length > 0)
         audioCollected[0].Play();
